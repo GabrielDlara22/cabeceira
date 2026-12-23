@@ -36,7 +36,8 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - uses: android-actions/setup-android@v3
+      # o Android SDK já vem instalado na máquina do GitHub ($ANDROID_HOME);
+      # o Gradle baixa sozinho a plataforma e as build-tools que faltarem
 
       - name: Instalar dependências
         run: npm ci

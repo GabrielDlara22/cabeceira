@@ -277,9 +277,11 @@ function atualizaInfo() {
   let tDir = T, abreDir = false;
   if (L.n === 2 && L.pag + 1 < L.ncols) { const oR = offInicioPag(L.pag + 1), oR2 = L.pag + 2 < L.ncols ? offInicioPag(L.pag + 2) : c.chars; tDir = tituloAqui(L.base[L.cap] + oR); const tFim = tituloAqui(L.base[L.cap] + oR2 - 1); abreDir = tFim.i > tDir.i || (tDir.i > T.i && L.cont.toc[tDir.i] && L.base[L.cont.toc[tDir.i].cap] + L.cont.toc[tDir.i].off >= L.base[L.cap] + oR - 2); if (tFim.i > tDir.i) tDir = tFim; }
   $('.c-dir').textContent = tDir.t || ttl;
-  $('.f-esq').textContent = pagN; $('.f-dir').textContent = L.n === 2 ? (L.pag + 1 < L.ncols ? pagN + 1 : '') : pagN;
+  // página da direita em branco (fim de capítulo): como no livro impresso, sem cabeçalho nem número
+  const dirVazia = L.n === 2 && (L.pag + 1 >= L.ncols || offInicioPag(L.pag + 1) >= c.chars - 1);
+  $('.f-esq').textContent = pagN; $('.f-dir').textContent = L.n === 2 ? (dirVazia ? '' : pagN + 1) : pagN;
   // abertura de capítulo: sem cabeçalho na primeira página
-  $('.c-esq').style.visibility = L.pag === 0 ? 'hidden' : ''; $('.c-dir').style.visibility = (L.pag === 0 && L.n === 1) || abreDir ? 'hidden' : '';
+  $('.c-esq').style.visibility = L.pag === 0 ? 'hidden' : ''; $('.c-dir').style.visibility = (L.pag === 0 && L.n === 1) || abreDir || dirVazia ? 'hidden' : '';
   const marcada = L.est.favoritos.some(f => f.cap === L.cap && f.off >= off && f.off < Math.max(offFim, off + 1));
   $('#livro').classList.toggle('marcada', marcada); $('#btMarcar').classList.toggle('on', marcada);
   $('#btMarcar').innerHTML = `<svg><use href="#i-fita"/></svg>`; if (marcada) $('#btMarcar svg use').setAttribute('href', '#i-fita');
