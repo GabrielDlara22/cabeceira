@@ -107,6 +107,8 @@ function montaAparencia(c) {
     ${chave('cabecalho', 'Título e número da página', 'No alto e no pé de cada página')}
     ${chave('somPag', 'Som de página', 'Um "fruu" de papel ao virar')}
     ${chave('bionico', 'Leitura biônica', 'Começo de cada palavra em negrito, para ler mais rápido')}
+    ${matchMedia('(pointer: coarse)').matches ? chave('gestos', 'Gestos de toque', 'Pince para mudar a letra; deslize para cima/baixo no lado esquerdo para o brilho') : ''}
+    ${document.documentElement.classList.contains('app-android') ? chave('volume', 'Virar com os botões de volume', 'Volume − avança, volume + volta') : ''}
   </div>`}
   <div class="grupo" style="text-align:center"><button class="link" data-reset>Voltar ao padrão</button></div>`;
   $$('[data-conf=alinha]', c).forEach(i => i.checked = conf.alinha === 'justify');

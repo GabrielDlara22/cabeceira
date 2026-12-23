@@ -71,7 +71,7 @@ const DB = {
 };
 
 /* ---------------- preferências ---------------- */
-const PADRAO = { tema: 'papel', fonte: 'literata', tam: 20, entre: 1.55, margem: 2, alinha: 'justify', hif: true, paginas: 'auto', anim: 'folhear', somPag: false, peso: 400, recuo: true, capitular: true, bionico: false, quente: 0, escuro: 0, cabecalho: true, meta: 20, voz: '', vozVel: 1, ppm: 320, recorte: true, ordem: 'recente', regua: false };
+const PADRAO = { tema: 'papel', fonte: 'literata', tam: 20, entre: 1.55, margem: 2, alinha: 'justify', hif: true, paginas: 'auto', anim: 'folhear', somPag: false, peso: 400, recuo: true, capitular: true, bionico: false, quente: 0, escuro: 0, cabecalho: true, meta: 20, voz: '', vozVel: 1, ppm: 320, recorte: true, ordem: 'recente', regua: false, gestos: true, volume: true };
 const conf = Object.assign({}, PADRAO, JSON.parse(localStorage.getItem('cabeceira.conf') || '{}'));
 const salvaConf = () => localStorage.setItem('cabeceira.conf', JSON.stringify(conf));
 const FONTES = {
@@ -655,34 +655,97 @@ async function lerEPUB(buf, nome, prog) {
     caps.push({ t: '', html, chars: texto.length, href: m.href, linear: refs.find(r => man[r.getAttribute('idref')] === m)?.getAttribute('linear') !== 'no' });
   }
   if (!caps.length) throw new Error('Não achei texto dentro desse EPUB');
-  // sumário (EPUB 3 nav ou EPUB 2 ncx)
-  const toc = [];
+  // capa genérica do Projeto Gutenberg (desenho automático): usa a capa da Cabeceira no lugar
+  const capaGenerica = capaHref && /\d+-cover\.png$/i.test(capaHref);
+  // página que só tem a capa: sai do miolo (a capa já aparece na estante)
+  if (caps.length > 1 && caps[0].chars < 40 && (caps[0].html.match(/<img/g) || []).length === 1 && (!capaHref || caps[0].html.includes(`data-img="${capaHref}"`) || /cover|capa/i.test(caps[0].href))) caps.shift();
+  // sumário (EPUB 3 nav ou EPUB 2 ncx): primeiro só os alvos; as posições vêm depois de dividir os capítulos
+  const brutos = [];
   const navItem = Object.values(man).find(m => /\bnav\b/.test(m.props));
-  const offDeAlvo = (alvo) => { const [arq, frag] = alvo.split('#'); const ci = mapa[arq]; if (ci == null) return null; if (!frag) return { cap: ci, off: 0 }; const t = document.createElement('template'); t.innerHTML = caps[ci].html; const el = t.content.querySelector(`[data-id="${CSS.escape(arq + '#' + frag)}"]`); if (!el) return { cap: ci, off: 0 }; const r = document.createRange(); r.setStart(t.content, 0); r.setEndBefore(el); return { cap: ci, off: r.toString().length }; };
+  const offDeAlvo = alvo => ({ alvo });
   if (navItem && txt(navItem.href)) {
     const nd = new DOMParser().parseFromString(txt(navItem.href), 'application/xhtml+xml'), nb = navItem.href.includes('/') ? navItem.href.slice(0, navItem.href.lastIndexOf('/') + 1) : '';
     const nav = [...nd.getElementsByTagName('nav')].find(n => /toc/.test(n.getAttributeNS('http://www.idpf.org/2007/ops', 'type') || n.getAttribute('epub:type') || '')) || nd.getElementsByTagName('nav')[0];
-    const anda = (ol, n) => { for (const li of [...(ol?.children || [])].filter(e => e.localName === 'li')) { const a = [...li.children].find(e => e.localName === 'a' || e.localName === 'span'); const h = a?.getAttribute('href'); if (a && h) { const p = offDeAlvo(resolve(nb, h.split('#')[0]) + (h.includes('#') ? '#' + h.split('#')[1] : '')); if (p) toc.push({ t: a.textContent.replace(/\s+/g, ' ').trim(), ...p, n }); } const sub = [...li.children].find(e => e.localName === 'ol'); if (sub) anda(sub, n + 1); } };
+    const anda = (ol, n) => { for (const li of [...(ol?.children || [])].filter(e => e.localName === 'li')) { const a = [...li.children].find(e => e.localName === 'a' || e.localName === 'span'); const h = a?.getAttribute('href'); if (a && h) { const p = offDeAlvo(resolve(nb, h.split('#')[0]) + (h.includes('#') ? '#' + h.split('#')[1] : '')); if (p) brutos.push({ t: a.textContent.replace(/\s+/g, ' ').trim(), ...p, n }); } const sub = [...li.children].find(e => e.localName === 'ol'); if (sub) anda(sub, n + 1); } };
     if (nav) anda([...nav.children].find(e => e.localName === 'ol'), 1);
   }
-  if (!toc.length) {
+  if (!brutos.length) {
     const tocId = opf.getElementsByTagNameNS('*', 'spine')[0]?.getAttribute('toc'), ncx = (tocId && man[tocId]) || Object.values(man).find(m => /ncx/.test(m.tipo));
     if (ncx && txt(ncx.href)) {
       const nd = xml(txt(ncx.href)), nb = ncx.href.includes('/') ? ncx.href.slice(0, ncx.href.lastIndexOf('/') + 1) : '';
-      const anda = (el, n) => { for (const np of [...el.children].filter(e => e.localName === 'navPoint')) { const t = np.getElementsByTagNameNS('*', 'text')[0]?.textContent.trim(), h = np.getElementsByTagNameNS('*', 'content')[0]?.getAttribute('src'); if (t && h) { const p = offDeAlvo(resolve(nb, h.split('#')[0]) + (h.includes('#') ? '#' + h.split('#')[1] : '')); if (p) toc.push({ t: t.replace(/\s+/g, ' '), ...p, n }); } anda(np, n + 1); } };
+      const anda = (el, n) => { for (const np of [...el.children].filter(e => e.localName === 'navPoint')) { const t = np.getElementsByTagNameNS('*', 'text')[0]?.textContent.trim(), h = np.getElementsByTagNameNS('*', 'content')[0]?.getAttribute('src'); if (t && h) { const p = offDeAlvo(resolve(nb, h.split('#')[0]) + (h.includes('#') ? '#' + h.split('#')[1] : '')); if (p) brutos.push({ t: t.replace(/\s+/g, ' '), ...p, n }); } anda(np, n + 1); } };
       const nm = nd.getElementsByTagNameNS('*', 'navMap')[0]; if (nm) anda(nm, 1);
     }
   }
+  // arquivo grande com vários capítulos do sumário dentro (comum no Gutenberg): vira um capítulo por item
+  const divididos = [];
+  for (const c of caps) { const alvos = brutos.filter(b => b.alvo.startsWith(c.href + '#')); divididos.push(...(c.chars > 15000 && alvos.length >= 2 && divideNoSumario(c, alvos) || [c])); }
+  caps.splice(0, caps.length, ...divididos.flatMap(c => c.chars > 40000 && divideNosTitulos(c) || [c]));
+  for (const k of Object.keys(mapa)) delete mapa[k];
+  caps.forEach((c, i) => { if (mapa[c.href] == null) mapa[c.href] = i; });
+  const posDeAlvo = alvo => {
+    const [arq, frag] = alvo.split('#'); const ci = mapa[arq]; if (ci == null) return null; if (!frag) return { cap: ci, off: 0 };
+    for (let i = ci; i < caps.length && caps[i].href === arq; i++) {
+      const t = document.createElement('template'); t.innerHTML = caps[i].html; const el = t.content.querySelector(`[data-id="${CSS.escape(arq + '#' + frag)}"]`); if (!el) continue;
+      const r = document.createRange(); r.setStart(t.content, 0); r.setEndBefore(el); return { cap: i, off: r.toString().length };
+    }
+    return { cap: ci, off: 0 };
+  };
+  const toc = brutos.map(b => { const p = posDeAlvo(b.alvo); return p && { t: b.t, ...p, n: b.n }; }).filter(Boolean);
   // nome de cada capítulo
   for (let i = 0; i < caps.length; i++) {
     const e = toc.filter(x => x.cap === i).sort((a, b) => a.off - b.off || a.n - b.n)[0] || [...toc].reverse().find(x => x.cap < i);
-    const t = document.createElement('template'); t.innerHTML = caps[i].html; const h = t.content.querySelector('h1,h2,h3');
+    const t = document.createElement('template'); t.innerHTML = caps[i].html; const h = t.content.querySelector('h1,h2,h3') || t.content.querySelector('h4,h5,h6');
     caps[i].t = (toc.find(x => x.cap === i && x.off < 80)?.t) || h?.textContent.replace(/\s+/g, ' ').trim().slice(0, 90) || e?.t || `Seção ${i + 1}`;
   }
   for (const k of ctx.usadas) { const ext = k.split('.').pop().toLowerCase(); imgs[k] = new Blob([z[k]], { type: ext === 'svg' ? 'image/svg+xml' : ext === 'png' ? 'image/png' : ext === 'gif' ? 'image/gif' : ext === 'webp' ? 'image/webp' : 'image/jpeg' }); }
-  let capa = null; if (capaHref && z[capaHref]) capa = await reduzImagem(new Blob([z[capaHref]], { type: /png$/i.test(capaHref) ? 'image/png' : /svg$/i.test(capaHref) ? 'image/svg+xml' : 'image/jpeg' }), 520);
+  let capa = null; if (capaHref && z[capaHref] && !capaGenerica) capa = await reduzImagem(new Blob([z[capaHref]], { type: /png$/i.test(capaHref) ? 'image/png' : /svg$/i.test(capaHref) ? 'image/svg+xml' : 'image/jpeg' }), 520);
   const amostra = caps.slice(0, 6).map(c => textoDeHtml(c.html)).join(' ');
   return { tipo: 'epub', titulo: meta('title'), autor: tag('creator').map(c => c.textContent.trim()).filter(Boolean).join(', '), lang: (meta('language') || detectaLingua(amostra)).slice(0, 2).toLowerCase(), capa, caps, toc: toc.length ? toc : caps.map((c, i) => ({ t: c.t, cap: i, off: 0, n: 1 })), imgs, temTexto: true };
+}
+/* Divide um capítulo nos pontos do sumário (um pedaço por item, cortado com Range). */
+function divideNoSumario(c, alvos) {
+  return divideEm(c, t => alvos.map(a => t.content.querySelector(`[data-id="${CSS.escape(a.alvo)}"]`)));
+}
+/* Capítulo enorme sem sumário por dentro: corta nos títulos (h1–h6) que parecem de capítulo ("I", "XXV", "Capítulo 3", "O emplasto"…). */
+function divideNosTitulos(c) {
+  return divideEm(c, t => {
+    const hs = [...t.content.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter(h => { const s = h.textContent.replace(/\s+/g, ' ').trim(); return s && s.length < 90 && !/project gutenberg/i.test(s); });
+    if (hs.length < 3) return [];
+    // usa o nível de título mais comum (o dos capítulos), não os títulos de parte ou de livro
+    const cont = {}; for (const h of hs) cont[h.localName] = (cont[h.localName] || 0) + 1;
+    const nivel = Object.entries(cont).sort((a, b) => b[1] - a[1])[0][0];
+    return hs.filter(h => h.localName === nivel);
+  });
+}
+function divideEm(c, achaEls) {
+  const t = document.createElement('template'); t.innerHTML = c.html;
+  const raiz = t.content.firstElementChild; if (!raiz) return null;
+  const els = [...new Set(achaEls(t).filter(Boolean))];
+  els.sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+  if (els.length < 2) return null;
+  // corta com Range: cada parte vai do item do sumário até o próximo (os blocos que ficam no meio são clonados nas duas pontas)
+  const vistos = new Set(), pontos = [null, ...els];
+  const partes = pontos.map((p, j) => {
+    const r = document.createRange();
+    if (p) r.setStartBefore(p); else r.setStart(raiz, 0);
+    if (pontos[j + 1]) r.setEndBefore(pontos[j + 1]); else r.setEnd(raiz, raiz.childNodes.length);
+    const f = r.cloneContents();
+    for (const el of f.querySelectorAll('[data-id]')) { const k = el.getAttribute('data-id'); if (vistos.has(k)) el.removeAttribute('data-id'); else vistos.add(k); }
+    const d = document.createElement('div'); d.append(f);
+    const h = `<div${j ? '' : ` data-id="${esc(c.href)}"`}>${d.innerHTML}</div>`;
+    return { t: '', html: h, chars: textoDeHtml(h).length, href: c.href, linear: c.linear };
+  }).filter(p => p.chars > 0 || /<img/.test(p.html));
+  // pedaços pequenos (folha de rosto: "MEMÓRIAS", "DE", "BRÁS CUBAS"…) se juntam ao pedaço seguinte
+  const juntos = []; let resto = '';
+  for (const p of partes) {
+    if (p.chars < 300) { resto += p.html; continue; }
+    if (resto) { p.html = resto + p.html; p.chars = textoDeHtml(p.html).length; resto = ''; }
+    juntos.push(p);
+  }
+  if (resto) { if (juntos.length) { const u = juntos[juntos.length - 1]; u.html += resto; u.chars = textoDeHtml(u.html).length; } else return null; }
+  if (juntos[0] && !juntos[0].html.includes(`data-id="${esc(c.href)}"`)) juntos[0].html = `<div data-id="${esc(c.href)}"></div>` + juntos[0].html;
+  return juntos.length >= 2 ? juntos : null;
 }
 async function reduzImagem(blob, larg) {
   try { const bm = await createImageBitmap(blob); const k = Math.min(1, larg / bm.width), c = document.createElement('canvas'); c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); bm.close(); return await new Promise(ok => c.toBlob(ok, 'image/jpeg', .88)); } catch { return blob; }
@@ -715,7 +778,7 @@ async function lerCBZ(buf, nome, prog) {
 }
 
 /* ---------------- importação ---------------- */
-async function importa(files, { abrir = true } = {}) {
+async function importa(files, { abrir = true, meta = null } = {}) {
   let ultimo = null;
   for (const f of files) {
     const ext = (f.name.split('.').pop() || '').toLowerCase();
@@ -730,7 +793,7 @@ async function importa(files, { abrir = true } = {}) {
       prep('Guardando na estante…', '', .97);
       const titulo = r.titulo && r.titulo.length > 1 && !/^(untitled|sem título|microsoft word|documento?\d*)/i.test(r.titulo) ? r.titulo : tituloDoArquivo(f.name);
       const chars = r.caps.reduce((s, c) => s + c.chars, 0);
-      const livro = { id, titulo, autor: r.autor || '', tipo: r.tipo, lang: r.lang || 'pt', capa: r.capa, adicionado: Date.now(), chars, temTexto: r.temTexto, paginas: r.paginas || 0, nome: f.name, tamanho: f.size, ncaps: r.caps.length };
+      const livro = { id, titulo: meta?.titulo || titulo, autor: meta?.autor || r.autor || '', acervo: meta?.acervo, tipo: r.tipo, lang: r.lang || 'pt', capa: r.capa, adicionado: Date.now(), chars, temTexto: r.temTexto, paginas: r.paginas || 0, nome: f.name, tamanho: f.size, ncaps: r.caps.length };
       await DB.put('arquivos', { id, blob: f });
       await DB.put('conteudo', { id, caps: r.caps.map(c => ({ t: c.t, html: c.html, chars: c.chars, pgs: c.pgs, href: c.href })), toc: r.toc, imgs: r.imgs });
       await DB.put('livros', livro);
@@ -748,14 +811,55 @@ async function exemplo() {
   catch { prep(false); toast('Não consegui carregar o exemplo agora'); }
 }
 
+/* ---------------- biblioteca grátis (clássicos em domínio público) ----------------
+   O catálogo vai junto com o site/app; os EPUBs ficam no GitHub Pages e só são baixados quando você escolhe. */
+const ACV = { lista: null, filtro: 'todos', busca: '', tudo: false };
+const ACV_BASE = () => window.Capacitor?.isNativePlatform?.() ? 'https://gabrieldlara22.github.io/cabeceira/acervo/' : 'acervo/';
+const semAcento = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+async function carregaAcervo() {
+  if (ACV.lista) return ACV.lista;
+  try { const r = await fetch('acervo/catalogo.json'); if (!r.ok) throw 0; ACV.lista = await r.json(); } catch { ACV.lista = []; }
+  return ACV.lista;
+}
+const naEstante = (b, livros) => livros.find(l => l.acervo === b.arq || semAcento(l.titulo) === semAcento(b.t));
+async function mostraAcervo(livros) {
+  const sec = $('#acervo-sec'); const lista = await carregaAcervo();
+  if (!lista.length) { sec.hidden = true; return; }
+  sec.hidden = false;
+  const q = semAcento(ACV.busca.trim());
+  const f = lista.filter(b => (ACV.filtro === 'todos' || b.pais === ACV.filtro || b.g === ACV.filtro) && (!q || semAcento(`${b.t} ${b.a} ${b.g} ${b.s}`).includes(q)));
+  const mostra = ACV.tudo || q ? f : f.slice(0, 12);
+  $$('#acvFiltros button').forEach(b => b.classList.toggle('on', b.dataset.f === ACV.filtro));
+  $('#acvGrade').innerHTML = mostra.map(b => { const tem = naEstante(b, livros); return `<div class="card acv" data-acv="${b.arq}" tabindex="0">${tem ? '<span class="selo-novo selo-tem">NA ESTANTE</span>' : ''}${capaHTML({ id: 'acv:' + b.arq, titulo: b.t, autor: b.a })}<div class="card-tit">${esc(b.t)}</div><div class="card-aut">${esc(b.a)}</div><div class="card-prog">${b.g} · ${b.ano}</div></div>`; }).join('') || `<p class="acv-nada">Nenhum livro com "${esc(ACV.busca)}".</p>`;
+  $('#acvMais').hidden = ACV.tudo || !!q || f.length <= 12;
+  $('#acvMais').textContent = `Ver todos os ${f.length} livros`;
+}
+async function escolheAcervo(arq) {
+  const b = ACV.lista.find(x => x.arq === arq); if (!b) return;
+  const livros = await DB.todos('livros'), tem = naEstante(b, livros);
+  const v = await dialogo({ titulo: b.t, html: `<p class="acv-autor">${esc(b.a)} · ${b.ano} · ${b.pais === 'BR' ? 'Brasil' : 'Portugal'}</p><p>${esc(b.s)}</p><p class="acv-info">${b.g} · EPUB · ${b.kb < 1000 ? b.kb + ' KB' : (b.kb / 1024).toFixed(1).replace('.', ',') + ' MB'} · domínio público, do <a href="https://www.gutenberg.org/ebooks/${b.pg}" target="_blank" rel="noopener">Projeto Gutenberg</a></p>`, botoes: [{ t: 'Fechar', v: false }, tem ? { t: 'Abrir', v: 'abrir', pri: true } : { t: 'Baixar e ler', v: 'baixar', pri: true }] });
+  if (v === 'abrir') return abreLivro(tem.id);
+  if (v !== 'baixar') return;
+  try {
+    prep('Baixando ' + b.t + '…', b.a, .02);
+    const r = await fetch(ACV_BASE() + b.arq); if (!r.ok) throw new Error('o servidor respondeu ' + r.status);
+    const total = +r.headers.get('content-length') || b.kb * 1024; const leitor = r.body?.getReader(); let partes = [], n = 0;
+    if (leitor) { for (;;) { const { done, value } = await leitor.read(); if (done) break; partes.push(value); n += value.length; prep('Baixando ' + b.t + '…', b.a, Math.min(.3, .02 + .28 * n / total)); } }
+    const blob = leitor ? new Blob(partes, { type: 'application/epub+zip' }) : await r.blob();
+    await importa([new File([blob], b.t + '.epub', { type: 'application/epub+zip' })], { meta: { titulo: b.t, autor: b.a, acervo: b.arq } });
+  } catch (e) { prep(false); toast(navigator.onLine === false ? 'Sem internet agora: conecte para baixar o livro' : 'Não consegui baixar: ' + (e.message || e)); }
+}
+
 /* =========================================================
    ESTANTE
    ========================================================= */
 const urlsCapa = new Map();
+// cores de capa de livro de tecido: vinho, marinho, verde-garrafa, mostarda, terracota, petróleo, ameixa, grafite…
+const CORES_CAPA = [['#7a2630', '#4a141b'], ['#22385e', '#111d36'], ['#2f5a43', '#173325'], ['#a77a2a', '#6b4b14'], ['#a4492d', '#632a17'], ['#1f5560', '#0f3138'], ['#5b2c55', '#341731'], ['#3b3f45', '#1f2226'], ['#8c5a3c', '#55351f'], ['#46612f', '#283a19'], ['#b2883f', '#7a5a22'], ['#2b4a7a', '#162a4a']];
 function capaHTML(l) {
   let frente;
   if (l.capa) { if (!urlsCapa.has(l.id)) urlsCapa.set(l.id, URL.createObjectURL(l.capa)); frente = `<img src="${urlsCapa.get(l.id)}" alt="" loading="lazy">`; }
-  else { const h = [...l.titulo].reduce((s, c) => s * 31 + c.charCodeAt(0) >>> 0, 7) % 360; frente = `<div class="capa-gerada" style="background:linear-gradient(160deg,hsl(${h} 38% 34%),hsl(${(h + 30) % 360} 42% 22%))"><span>${esc(l.autor || ' ')}</span><b>${esc(l.titulo)}</b><i></i></div>`; }
+  else { const k = [...l.titulo].reduce((s, c) => Math.imul(s ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261); const [a, b] = CORES_CAPA[k % CORES_CAPA.length]; frente = `<div class="capa-gerada${k & 8 ? ' moldura' : ''}" style="background:linear-gradient(160deg,${a},${b})"><span>${esc(l.autor || ' ')}</span><b>${esc(l.titulo)}</b><i></i></div>`; }
   return `<div class="capa3d"><div class="c3"><div class="lomb"></div><div class="frente">${frente}</div><div class="pags"></div></div></div>`;
 }
 function tempoRestante(l, e) {
@@ -781,6 +885,7 @@ async function mostraEstante() {
     cont.hidden = false;
     cont.innerHTML = `<div class="cont-card" data-id="${rec.id}">${capaHTML(rec)}<div><div class="cont-rot">Continuar lendo · ${quando(e.ultimo)}</div><h2>${esc(rec.titulo)}</h2><div class="cont-autor">${esc(rec.autor)}</div>${trecho ? `<p class="cont-trecho">${esc(trecho)}</p>` : ''}<div class="cont-prog"><div class="barra-prog"><i style="width:${pct}%"></i></div><span>${pct}% lido${m && e.modo !== 'orig' ? ` · faltam uns ${fmtMin(m)}` : ''}</span></div></div></div>`;
   } else cont.hidden = true;
+  mostraAcervo(livros);
   $('#prateleira').innerHTML = livros.map(l => { const e = E[l.id] || {}, pct = Math.round((e.pct || 0) * 100); return `<div class="card" data-id="${l.id}" tabindex="0">${!e.ultimo ? '<span class="selo-novo">NOVO</span>' : ''}<button class="card-menu" data-menu="${l.id}" title="Opções" aria-label="Opções do livro"><svg><use href="#i-pontos"/></svg></button>${capaHTML(l)}<div class="card-tit">${esc(l.titulo)}</div>${l.autor ? `<div class="card-aut">${esc(l.autor)}</div>` : ''}<div class="card-prog">${pct >= 99 ? '✓ Lido' : e.ultimo ? `<div class="barra-prog"><i style="width:${pct}%"></i></div>${pct}%` : `${l.tipo.toUpperCase()}${l.paginas ? ` · ${l.paginas} págs.` : ''}`}</div></div>`; }).join('');
 }
 async function menuLivro(id) {
@@ -799,14 +904,19 @@ function liga() {
   aplicaTema();
   $$('input.arq').forEach(i => i.onchange = () => { if (i.files.length) importa([...i.files]); i.value = ''; });
   $('#btExemplo').onclick = exemplo; $('#btExemplo2').onclick = exemplo;
+  $('#btIrAcervo').onclick = () => $('#acervo-sec').scrollIntoView({ behavior: 'smooth' });
   $('#btTemaApp').onclick = () => { conf.tema = ['noite', 'preto'].includes(conf.tema) ? 'papel' : 'noite'; salvaConf(); aplicaTema(); };
   $('#btEstat').onclick = () => estatisticas();
   $$('.ordem button').forEach(b => b.onclick = () => { conf.ordem = b.dataset.ord; salvaConf(); mostraEstante(); });
   $('#estante').addEventListener('click', e => {
     const m = e.target.closest('[data-menu]'); if (m) { e.stopPropagation(); menuLivro(m.dataset.menu); return; }
+    const ac = e.target.closest('[data-acv]'); if (ac) { escolheAcervo(ac.dataset.acv); return; }
+    const fl = e.target.closest('#acvFiltros button'); if (fl) { ACV.filtro = fl.dataset.f; ACV.tudo = false; DB.todos('livros').then(mostraAcervo); return; }
+    if (e.target.closest('#acvMais')) { ACV.tudo = true; DB.todos('livros').then(mostraAcervo); return; }
     const c = e.target.closest('.card, .cont-card'); if (c) abreLivro(c.dataset.id);
   });
-  $('#estante').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.card')) abreLivro(e.target.dataset.id); });
+  $('#estante').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.card')) { if (e.target.dataset.acv) escolheAcervo(e.target.dataset.acv); else abreLivro(e.target.dataset.id); } });
+  let _acvT; $('#acvBusca').oninput = e => { clearTimeout(_acvT); _acvT = setTimeout(() => { ACV.busca = e.target.value; DB.todos('livros').then(mostraAcervo); }, 150); };
   let prof = 0;
   addEventListener('dragenter', e => { if ([...(e.dataTransfer?.types || [])].includes('Files') && !$('#estante').hidden) { prof++; document.body.classList.add('arrastando'); } });
   addEventListener('dragleave', () => { if (--prof <= 0) { prof = 0; document.body.classList.remove('arrastando'); } });

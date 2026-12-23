@@ -13,6 +13,9 @@ mkdirSync(join(www, 'vendor', 'fonts'), { recursive: true });
 for (const f of ['index.html', 'estilo.css', 'app.js', 'revisor.js', 'leitor.js', 'extras.js', 'icone.svg', 'icone-192.png', 'icone-512.png'])
   cpSync(join(site, f), join(www, f));
 cpSync(join(site, 'exemplo'), join(www, 'exemplo'), { recursive: true });
+// biblioteca grátis: só o catálogo vai no APK; os livros são baixados do GitHub Pages quando escolhidos
+mkdirSync(join(www, 'acervo'), { recursive: true });
+cpSync(join(site, 'acervo/catalogo.json'), join(www, 'acervo/catalogo.json'));
 cpSync(join(app, 'nativo.js'), join(www, 'nativo.js'));
 
 // bibliotecas

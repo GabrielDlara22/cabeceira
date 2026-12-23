@@ -35,10 +35,27 @@ import java.io.OutputStream;
 public class CabeceiraPlugin extends Plugin {
 
     private JSObject pendente;
+    static volatile CabeceiraPlugin instancia;
+    static volatile boolean volumeVira = false;
 
     @Override
     public void load() {
+        instancia = this;
         trataIntent(getActivity().getIntent());
+    }
+
+    /* ---------- botões de volume viram a página ---------- */
+
+    @PluginMethod
+    public void teclasVolume(PluginCall call) {
+        volumeVira = Boolean.TRUE.equals(call.getBoolean("ligado", false));
+        call.resolve();
+    }
+
+    void teclaVolume(int dir) {
+        JSObject r = new JSObject();
+        r.put("dir", dir);
+        notifyListeners("volume", r);
     }
 
     @Override

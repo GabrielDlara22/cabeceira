@@ -75,6 +75,14 @@
     return iniciaVozOrig(off);
   };
 
+  // botões de volume viram a página (só com livro aberto, opção ligada e sem a voz lendo: aí o volume volta a ser volume)
+  N.addListener('volume', ({ dir }) => { if (typeof L !== 'undefined' && L.aberto) { L.ultAtiv = Date.now(); vira(dir); } });
+  let volLigado = null;
+  setInterval(() => {
+    const quer = typeof L !== 'undefined' && !!L.aberto && conf.volume !== false && !(typeof Voz !== 'undefined' && Voz.ativo && !Voz.pausado) &&!document.querySelector('dialog[open]');
+    if (quer !== volLigado) { volLigado = quer; N.teclasVolume({ ligado: quer }).catch(() => { }); }
+  }, 400);
+
   // barras do Android com a cor do tema (o site já atualiza a <meta name="theme-color">)
   let corAtual = '';
   const pintaBarras = (forcar) => {

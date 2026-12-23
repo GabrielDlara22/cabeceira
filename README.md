@@ -20,16 +20,22 @@ A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta pa
 - Título do capítulo no alto, número da página embaixo, **letra capitular**, fita marcadora e a "grossura" das páginas que muda conforme você avança.
 - Texto justificado com **hifenização em português**, como num livro impresso.
 
+### Biblioteca grátis
+- **40 clássicos em português** prontos para ler: Machado de Assis, José de Alencar, Aluísio Azevedo, Júlia Lopes de Almeida, Eça de Queirós, Camões, Camilo, Garrett, Fernando Pessoa e outros.
+- Busca por título ou autor, filtros (Brasil, Portugal, romance, contos, poesia, teatro), sinopse de cada livro e download com um toque.
+- Todos em domínio público, do [Projeto Gutenberg](https://www.gutenberg.org/). Os livros ficam na pasta [`acervo/`](acervo) e só são baixados quando você escolhe.
+
 ### PDF vira livro
 - O texto do PDF é refeito: junta as linhas quebradas, separa os parágrafos, tira cabeçalho, rodapé e número de página, e mantém **negrito, itálico e imagens**.
 - **Acha os capítulos sozinha**: pelo sumário do PDF; se não tiver, lendo o **sumário impresso** nas primeiras páginas; ou pelos títulos repetidos ("Capítulo 3", "Parte 2"…).
 - Quer ver o original? Um toque e você vê as **páginas originais** (com as margens brancas cortadas), na mesma página em que estava.
-- Também abre **EPUB**, **TXT** e quadrinhos **CBZ**.
+- Também abre **EPUB**, **TXT** e quadrinhos **CBZ**. No EPUB, quando o livro inteiro vem num arquivo só (comum no Gutenberg), ele é dividido nos capítulos de verdade.
 
 ### Do seu jeito
 - 6 temas: Papel, Sépia, Cinza, Noite, Preto e **E-ink**.
 - 7 letras, incluindo **Atkinson Hyperlegible** (baixa visão) e **OpenDyslexic** (dislexia).
 - Tamanho, espaço entre linhas, margens, peso da letra, alinhamento, brilho e **luz quente** para ler à noite.
+- **Gestos no celular**: pince com dois dedos para mudar o tamanho da letra; deslize para cima ou para baixo no lado esquerdo da tela para o brilho.
 
 ![Tema noite com destaque](docs/noite.jpg)
 
@@ -61,6 +67,8 @@ O app tem tudo o que o site tem, e mais:
 - **Funciona sem internet desde a primeira vez**: as bibliotecas e as letras vão dentro do app.
 - **"Abrir com Cabeceira"**: toque num PDF ou EPUB no gerenciador de arquivos, no WhatsApp, no Drive ou no e-mail, e ele abre direto no app. Também dá para *compartilhar* um livro com a Cabeceira.
 - **Voz do próprio Android** para ouvir o livro.
+- **Vire a página com os botões de volume** (volume − avança, volume + volta). Enquanto a voz está lendo, os botões voltam a controlar o som.
+- **Botão voltar** do Android fecha o painel aberto, depois o livro.
 - Barras do sistema na cor do tema de leitura, tela cheia de verdade e tela que não apaga enquanto você lê.
 - Destaques e citações salvos em `Downloads/Cabeceira`.
 
@@ -69,7 +77,7 @@ O app tem tudo o que o site tem, e mais:
 2. Toque no arquivo baixado. Se o Android pedir, permita "instalar apps desta fonte" para o navegador ou para o gerenciador de arquivos.
 3. Pronto: a Cabeceira aparece junto com os seus apps.
 
-O APK é compilado pelo próprio GitHub a partir deste código ([veja o processo](.github/workflows/android.yml)) e testado num emulador Android antes de cada versão. O projeto do app fica em [`android-app/`](android-app) e usa o [Capacitor](https://capacitorjs.com/).
+O APK é compilado pelo próprio GitHub a partir deste código ([veja o processo](.github/workflows/android.yml)). Um teste automático num emulador Android pode ser rodado à mão na aba Actions. O projeto do app fica em [`android-app/`](android-app) e usa o [Capacitor](https://capacitorjs.com/).
 
 ## Atalhos
 
@@ -95,7 +103,7 @@ Nada é enviado para servidor nenhum. Os livros, destaques e o progresso ficam g
 - [fflate](https://github.com/101arrowz/fflate): abre EPUB e CBZ
 - [Fontsource](https://fontsource.org/): Literata, Source Serif 4, EB Garamond, Merriweather, Inter, Atkinson Hyperlegible e OpenDyslexic
 - [Wikcionário](https://pt.wiktionary.org/), [Dicionário Aberto](https://dicionario-aberto.net/) e [Wikipédia](https://pt.wikipedia.org/)
-- Livro de exemplo: *Dom Casmurro*, de Machado de Assis, em domínio público, do [Projeto Gutenberg](https://www.gutenberg.org/ebooks/55752)
+- Livro de exemplo e biblioteca grátis: obras em domínio público do [Projeto Gutenberg](https://www.gutenberg.org/)
 
 Sem framework e sem etapa de build: é HTML, CSS e JavaScript puro.
 

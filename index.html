@@ -55,6 +55,7 @@
     <p>Abra um PDF ou EPUB e leia como num livro de papel: a página vira de verdade, a letra fica do seu jeito, e o PDF vira um livro que se ajusta à tela. Seus livros ficam só no seu aparelho.</p>
     <div class="vazio-acoes">
       <label class="btn pri grande"><svg><use href="#i-mais"/></svg><span>Abrir um livro</span><input type="file" class="arq" accept=".pdf,.epub,.txt,.cbz,application/pdf,application/epub+zip,text/plain" multiple hidden></label>
+      <button class="btn grande" id="btIrAcervo"><svg><use href="#i-livro"/></svg><span>40 clássicos grátis</span></button>
       <button class="btn grande" id="btExemplo"><svg><use href="#i-livro"/></svg><span>Ler Dom Casmurro (exemplo)</span></button>
     </div>
     <ul class="destaques-app">
@@ -71,6 +72,16 @@
     <div class="sec-tit"><h2>Estante</h2><div class="ordem"><button data-ord="recente" class="on">Recentes</button><button data-ord="titulo">Título</button><button data-ord="progresso">Progresso</button></div></div>
     <div id="prateleira"></div>
     <p class="exemplo-link"><button class="link" id="btExemplo2">Adicionar Dom Casmurro, de Machado de Assis (domínio público)</button></p>
+  </section>
+
+  <section id="acervo-sec" hidden>
+    <div class="sec-tit acv-tit">
+      <div><h2>Biblioteca grátis</h2><p class="acv-sub">Clássicos em português, em domínio público. Toque para baixar e ler.</p></div>
+      <label class="acv-busca"><svg><use href="#i-busca"/></svg><input id="acvBusca" type="search" placeholder="Buscar título, autor…" aria-label="Buscar na biblioteca grátis"></label>
+    </div>
+    <div id="acvFiltros" class="acv-filtros"><button data-f="todos" class="on">Todos</button><button data-f="BR">Brasil</button><button data-f="PT">Portugal</button><button data-f="Romance">Romance</button><button data-f="Contos">Contos</button><button data-f="Poesia">Poesia</button><button data-f="Teatro">Teatro</button></div>
+    <div id="acvGrade" class="grade-livros"></div>
+    <p class="exemplo-link"><button class="btn" id="acvMais" hidden>Ver todos</button></p>
   </section>
 
   <footer class="rodape">

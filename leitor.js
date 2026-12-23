@@ -545,6 +545,43 @@ $('#mesa').addEventListener('pointerup', e => {
 $('#mesa').addEventListener('dblclick', e => { if (e.target.closest('#fluxo')) return; });
 let _rodaT = 0;
 $('#mesa').addEventListener('wheel', e => { if (!L.aberto || Date.now() - _rodaT < 420 || Math.abs(e.deltaY) + Math.abs(e.deltaX) < 25) return; _rodaT = Date.now(); vira((Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) > 0 ? 1 : -1); }, { passive: true });
+/* gestos de celular: pinça muda o tamanho da letra; deslizar para cima/baixo no terço esquerdo muda o brilho */
+let _gesto = null;
+function avisoGesto(txt) {
+  let a = $('#gestoAviso'); if (!a) { a = document.createElement('div'); a.id = 'gestoAviso'; $('#leitor').append(a); }
+  a.textContent = txt; a.classList.add('on'); clearTimeout(a._t); a._t = setTimeout(() => a.classList.remove('on'), 700);
+}
+const distToque = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+$('#mesa').addEventListener('touchstart', e => {
+  if (!L.aberto) return;
+  if (e.touches.length === 2 && L.modo === 'livro') { _ini = null; _gesto = { tipo: 'pinca', d0: distToque(e.touches), t0: conf.tam, tam: conf.tam }; return; }
+  if (e.touches.length === 1 && conf.gestos !== false) { const t = e.touches[0]; const x = t.clientX / innerWidth; if (x > .04 && x < .28) _gesto = { tipo: 'brilho?', x: t.clientX, y: t.clientY, e0: conf.escuro }; else _gesto = null; }
+}, { passive: true });
+$('#mesa').addEventListener('touchmove', e => {
+  const g = _gesto; if (!g) return;
+  if (g.tipo === 'pinca' && e.touches.length === 2) {
+    e.preventDefault();
+    const tam = Math.max(12, Math.min(36, Math.round(g.t0 * distToque(e.touches) / g.d0)));
+    if (tam !== g.tam) { g.tam = tam; avisoGesto('Aa  ' + tam); $('#fluxo') && ($('#livro').style.setProperty('--zoomGesto', (tam / g.t0).toFixed(3))); }
+    return;
+  }
+  if (e.touches.length !== 1) return;
+  const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y;
+  if (g.tipo === 'brilho?') { if (Math.abs(dy) > 24 && Math.abs(dy) > Math.abs(dx) * 1.6 && !getSelection().toString().trim()) { g.tipo = 'brilho'; g.y = t.clientY; _ini = null; } else if (Math.abs(dx) > 24) { _gesto = null; } return; }
+  if (g.tipo === 'brilho') {
+    e.preventDefault();
+    conf.escuro = Math.max(0, Math.min(1, g.e0 + (t.clientY - g.y) / (innerHeight * .6)));
+    aplicaLuz(); avisoGesto('☀  ' + Math.round((1 - conf.escuro) * 100) + '%');
+  }
+}, { passive: false });
+const fimGesto = () => {
+  const g = _gesto; if (!g) return; _gesto = null;
+  if (g.tipo === 'pinca') { $('#livro').style.removeProperty('--zoomGesto'); if (g.tam !== conf.tam) { conf.tam = g.tam; salvaConf(); aplicaAparencia(true); } _ini = null; }
+  else if (g.tipo === 'brilho') { salvaConf(); _ini = null; }
+};
+$('#mesa').addEventListener('touchend', e => { if (!e.touches.length) fimGesto(); });
+$('#mesa').addEventListener('touchcancel', fimGesto);
+
 function alternaUI(on) { document.body.classList.toggle('ui', on ?? !document.body.classList.contains('ui')); if (!document.body.classList.contains('ui')) $('#trilhoDica').classList.remove('on'); }
 addEventListener('keydown', e => {
   if (!L.aberto || e.target.closest('input, textarea, select, dialog')) return;
