@@ -19,6 +19,8 @@ cpSync(join(app, 'nativo.js'), join(www, 'nativo.js'));
 cpSync(join(nm, 'pdfjs-dist/build/pdf.min.js'), join(www, 'vendor/pdf.min.js'));
 cpSync(join(nm, 'pdfjs-dist/build/pdf.worker.min.js'), join(www, 'vendor/pdf.worker.min.js'));
 cpSync(join(nm, 'fflate/umd/index.js'), join(www, 'vendor/fflate.js'));
+// núcleo do Capacitor (registerPlugin): sem ele o nativo.js não fala com os plugins do Android
+cpSync(join(nm, '@capacitor/core/dist/capacitor.js'), join(www, 'vendor/capacitor.js'));
 
 // letras: copia o .css e a pasta files/ de cada pacote do Fontsource
 const html0 = readFileSync(join(site, 'index.html'), 'utf8');
@@ -37,7 +39,8 @@ for (const p of pacotes) {
 let html = html0.replace(reFonte, (_, p, css) => `vendor/fonts/${p}/${css}`)
   .replace(/<link rel="manifest"[^>]*>\s*/, '')
   .replace(', viewport-fit=cover', '') // no app o Android já afasta o conteúdo das barras do sistema
-  .replace('<script src="extras.js"></script>', '<script src="extras.js"></script>\n<script src="nativo.js"></script>');
+  .replace('<script src="extras.js"></script>', '<script src="extras.js"></script>\n<script src="vendor/capacitor.js"></script>\n<script src="nativo.js"></script>');
+if (!html.includes('vendor/capacitor.js')) throw new Error('Não consegui pôr o Capacitor no index.html');
 if (/cdn\.jsdelivr|cdnjs/.test(html)) throw new Error('Sobrou CDN no index.html');
 writeFileSync(join(www, 'index.html'), html);
 

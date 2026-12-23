@@ -7,8 +7,9 @@
 (() => {
   const C = window.Capacitor;
   if (!C?.isNativePlatform?.()) return;
-  const N = C.registerPlugin('Cabeceira'), TTS = C.registerPlugin('TextToSpeech');
   document.documentElement.classList.add('app-android');
+  if (typeof C.registerPlugin !== 'function') { console.error('Cabeceira: núcleo do Capacitor (vendor/capacitor.js) não carregou'); return; }
+  const N = C.registerPlugin('Cabeceira'), TTS = C.registerPlugin('TextToSpeech');
 
   const paraBase64 = blob => new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = erro; r.readAsDataURL(blob); });
 
