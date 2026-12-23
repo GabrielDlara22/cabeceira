@@ -97,7 +97,7 @@ async function carregaCap(i) {
   f.innerHTML = c.html + '<span class="fim"></span>';
   for (const im of f.querySelectorAll('img[data-img]')) im.src = urlImg(im.dataset.img);
   if (!f.querySelector('.capitular')) { // capitular no primeiro parágrafo de verdade do capítulo
-    for (const p of f.querySelectorAll('p')) { const t = p.textContent; if (t.length > 160 && /^["“«—]?[A-Za-zÀ-ÿ]/.test(t.trim())) { const r = document.createRange(); r.setStart(f, 0); r.setEndBefore(p); if (r.toString().length < 1200) p.classList.add('capitular'); break; } if (t.length > 400) break; }
+    for (const p of f.querySelectorAll('p')) { const t = p.textContent; if (t.length > 160 && /^["“«—]?[A-Za-zÀ-ÿ]/.test(t.trim())) { if (/:\s*$/.test(p.previousElementSibling?.textContent || '')) break; /* depois de "Contra-capa:" não */ const r = document.createRange(); r.setStart(f, 0); r.setEndBefore(p); if (r.toString().length < 1200) p.classList.add('capitular'); break; } if (t.length > 400) break; }
   }
   if (conf.bionico) bionico(f);
   await Promise.all([...f.querySelectorAll('img')].map(im => im.complete ? 0 : im.decode().catch(() => { })));

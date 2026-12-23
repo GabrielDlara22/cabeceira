@@ -121,6 +121,52 @@ async function recortaBlob(blob, x, y, w, h) {
   return new Promise(ok => c.toBlob(ok, 'image/jpeg', .86));
 }
 
+/* Alguns PDFs guardam o hífen visível ("elementos-chave") como "hífen invisível" (U+00AD).
+   O pdf.js joga esse caractere fora e, no buraco que sobra, põe um espaço no lugar errado: "elementosc have".
+   Aqui o texto é remontado comparando com as letras desenhadas na página, na ordem: o hífen volta e o espaço falso sai. */
+function consertaHifenInvisivel(items, ops, P) {
+  // desfaz ligaduras (ﬁ → fi) sem mexer em º, ª e ° (que o NFKC trocaria por "o", "a")
+  const normaliza = s => s.replace(/[^ºª°]+/g, x => x.normalize('NFKC'));
+  let G = '';
+  for (let j = 0; j < ops.fnArray.length; j++) {
+    const f = ops.fnArray[j];
+    if (f !== P.OPS.showText && f !== P.OPS.showSpacedText && f !== P.OPS.nextLineShowText && f !== P.OPS.nextLineSetSpacingShowText) continue;
+    const a = ops.argsArray[j], gl = a[a.length - 1];
+    if (Array.isArray(gl)) for (const g of gl) if (g && typeof g === 'object') G += g.isSpace ? ' ' : normaliza(g.unicode || '');
+  }
+  if (!G.includes('\u00AD') || !G.includes(' ')) return; // só quando o PDF guarda os espaços como letras
+  // com espaço do lado é travessão ("a ‐ que" → "a — que"); colado na palavra é hífen
+  G = G.replace(/ *\u00AD +| +\u00AD */g, ' — ').replace(/ — (?=[,.;:!?])/g, ' —');
+  // letras sem espaço e sem hífen, com o lugar de cada uma em G, para achar cada pedaço do texto
+  let Gc = ''; const pos = [];
+  for (let j = 0; j < G.length; j++) if (!/\s/.test(G[j]) && G[j] !== '\u00AD' && G[j] !== '—') { Gc += G[j]; pos.push(j); }
+  let gci = 0;
+  for (const it of items) {
+    const s = it.str, sc = normaliza(s).replace(/\s+/g, ''); if (sc.length < 2) continue;
+    let p = Gc.indexOf(sc, gci); if (p < 0) p = Gc.indexOf(sc); // fora de ordem: procura no resto
+    if (p < 0) continue; // não achou: fica como o pdf.js leu
+    // percorre o texto do pdf.js: os espaços dele ficam (o PDF às vezes nem tem espaço, ele deduz pela distância);
+    // só muda onde a página tem o hífen invisível entre duas letras
+    let out = '', q = p, ultimo = -1, brancos = '';
+    const sn = normaliza(s); // mesma contagem de letras usada em sc
+    for (let k = 0; k < sn.length; k++) {
+      const ch = sn[k];
+      if (/\s/.test(ch)) { brancos += ch; continue; }
+      const g = pos[q++];
+      if (ultimo >= 0) {
+        const entre = G.slice(ultimo + 1, g);
+        if (/[\u00AD—]/.test(entre)) out += entre.replace(/\u00AD/g, '-'); // hífen ou travessão, com os espaços da página
+        else if (brancos && !entre && G.slice(Math.max(0, ultimo - 3), ultimo + 1).includes('\u00AD')) { } // espaço falso logo depois do hífen
+        else out += brancos;
+      } else out += brancos;
+      brancos = ''; out += ch; ultimo = g;
+    }
+    if (G[ultimo + 1] === '\u00AD') out += '-'; // hífen no fim da linha (palavra quebrada ou composta)
+    it.str = out + brancos;
+    gci = p + sc.length;
+  }
+}
+
 async function lePaginaPDF(pg, P) {
   const vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent();
   let ops = null; try { ops = await pg.getOperatorList(); } catch { }
@@ -129,6 +175,7 @@ async function lePaginaPDF(pg, P) {
     let nm = ''; try { nm = pg.commonObjs.has(it.fontName) ? (pg.commonObjs.get(it.fontName).name || '') : ''; } catch { }
     estilo[it.fontName] = { b: /bold|black|heavy|semibold|demi|negrito/i.test(nm), i: /italic|oblique|[-,]it$|kursiv|itálico/i.test(nm) };
   }
+  if (ops) consertaHifenInvisivel(tc.items, ops, P);
   const itens = [];
   tc.items.forEach((it, k) => {
     if (!it.str) return;
@@ -200,7 +247,8 @@ function linhasDe(pag, corpo) {
   return ok;
 }
 
-const CLITICOS = /^(lo|la|los|las|me|te|se|nos|vos|lhe|lhes|o|a|os|as|no|na|nas|ia|á|ás|ão|ei|emos|eis|ão|ia|iam|íamos)\b/;
+let L_REVISAO = []; // últimas correções de OCR (para conferência)
+const CLITICOS =/^(lo|la|los|las|me|te|se|nos|vos|lhe|lhes|o|a|os|as|no|na|nas|ia|á|ás|ão|ei|emos|eis|ão|ia|iam|íamos)\b/;
 async function lerPDF(buf, nome, prog) {
   const P = await pdfjs();
   const doc = await P.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
@@ -230,6 +278,30 @@ async function lerPDF(buf, nome, prog) {
   for (const p of pags) for (const l of extremos(p)) { const k = norm(l.texto); cont[k] = (cont[k] || 0) + 1; }
   const limite = Math.max(3, comTexto * .2);
   for (const p of pags) { const fora = new Set(extremos(p).filter(l => /^[\s\d#ivxlcdm.\-–—|/]+$/i.test(l.texto) && l.texto.length < 12 || /^p[áa]g(ina)?\.?\s*\d+/i.test(l.texto) || cont[norm(l.texto)] >= limite && l.texto.length < 120)); p.linhas = p.linhas.filter(l => !fora.has(l) && !/^\s*\d{1,4}\s*$/.test(l.texto)); } // número solto no meio = página do livro impresso
+
+  // revisão do OCR (revisor.js): linhas ilegíveis relidas da imagem + palavras quebradas consertadas
+  const textoDaLinha = l => l.runs.map(r => r.t).join('').replace(/\s+/g, ' ').trim();
+  let revisorPDF = null;
+  if (typeof criaRevisor === 'function' && detectaLingua(pags.slice(0, 40).flatMap(p => p.linhas.map(l => l.texto)).join(' ')) === 'pt') {
+    prog('Revisando o texto…', 'conferindo palavra por palavra', .73);
+    const lex = await lexicoPT();
+    if (lex) {
+      const R = revisorPDF = criaRevisor(lex), faixas = [];
+      pags.forEach((p, n) => { for (const l of p.linhas) if (R.ilegivel(l.texto)) faixas.push({ l, pagina: n + 1, x: Math.max(0, Math.min(l.x, p.w * .08) - 4), x2: Math.min(p.w, Math.max(l.x2, p.w * .92) + 4), y: Math.max(0, l.y - l.size * 1.1), y2: Math.min(p.h, l.y + l.size * .4) }); });
+      if (faixas.length && faixas.length <= 80) {
+        const lidos = await ocrFaixas(doc, faixas, 'pt', (i, n) => prog('Relendo linhas ilegíveis…', `linha ${i + 1} de ${n}`, .73 + i / n * .01));
+        faixas.forEach((f, i) => { const t = lidos[i]; if (t && t.length > 3 && R.nota(t) >= R.nota(f.l.texto) + .2) { R.log.push(`linha relida: "${f.l.texto}" → "${t}"`); f.l.runs = [{ t, b: !!f.l.bold, i: !!f.l.ital, sup: false }]; f.l.texto = t; } });
+      }
+      for (const p of pags) for (const l of p.linhas) {
+        for (const r of l.runs) if (!r.sup) r.t = R.revisaTexto(r.t);
+        // o que continuar ilegível fica marcado (sem inventar palavras): "trecho ilegível no arquivo original"
+        if (R.ilegivel(textoDaLinha(l))) l.runs = l.runs.flatMap(r => r.sup ? [r] : R.trechoIlegivel(r.t).map(([t, ileg]) => ({ ...r, t, ileg })));
+        l.texto = textoDaLinha(l);
+      }
+      if (R.log.length) console.info(`Cabeceira: ${R.log.length} correções de OCR`, R.log);
+      L_REVISAO = R.log;
+    }
+  }
 
   // margens e entrelinha típicas
   const corpoLs = pags.flatMap(p => p.linhas.filter(l => Math.abs(l.size - corpo) < corpo * .1));
@@ -284,15 +356,39 @@ async function lerPDF(buf, nome, prog) {
 
   // blocos: parágrafos, títulos, separadores e figuras
   const imgs = {}, blocos = []; let par = null, ultima = null, nImg = 0;
-  const fecha = () => { if (par && par.runs.length) blocos.push(par); par = null; };
+  // recuo normal de começo de parágrafo neste livro (o valor mais comum), para não confundir com citação
+  const recuoTipico = (() => {
+    const h = new Map();
+    for (const p of pags) for (const l of p.linhas) { const r = Math.round(l.x - p.esq); if (r > corpo * .7 && r < corpo * 8) h.set(r, (h.get(r) || 0) + 1); }
+    let m = corpo * 1.5, c = 0; for (const [r, k] of h) if (k > c) { c = k; m = r; } return m;
+  })();
+  // o livro marca parágrafo novo com recuo? (então linha sem recuo é continuação, mesmo depois de ponto final)
+  const temRecuo = (() => {
+    let com = 0, tot = 0;
+    for (const p of pags) for (const l of p.linhas) { tot++; if (Math.abs(l.x - p.esq - recuoTipico) < corpo * .4) com++; }
+    return tot > 200 && com / tot > .06;
+  })();
+  // citação = bloco recuado dos DOIS lados em todas as linhas (não só a primeira, que pode ser o recuo normal)
+  const ehCitacao = b => {
+    const g = b.geo; if (!g || b.capitular || b.centro || b.toc) return false;
+    const resto = g.length > 1 ? g.slice(1) : g, meio = g.length > 2 ? g.slice(0, -1) : g;
+    const esqOk = g.length > 1 ? resto.every(x => x.x - x.esq > corpo * 1.8) : g[0].x - g[0].esq > recuoTipico + corpo * 1.5;
+    return esqOk && meio.every(x => x.x2 < x.dir - corpo * 1.8);
+  };
+  const fecha = () => { if (par && par.runs.length) { if (par.tipo === 'p') par.citacao = ehCitacao(par); delete par.geo; blocos.push(par); } par = null; };
   const juntaTexto = (runs, l) => {
     const u = runs[runs.length - 1];
     if (u) {
       const fim = u.t.replace(/\s+$/, ''), prim = l.runs[0]?.t.replace(/^\s+/, '') || '';
-      if (/[A-Za-zÀ-ÿ][-\u00AD]$/.test(fim) && /^[a-zà-ÿ]/.test(prim)) { u.t = CLITICOS.test(prim) ? fim : fim.slice(0, -1); }
+      if (/[A-Za-zÀ-ÿ][-\u00AD]$/.test(fim) && /^[a-zà-ÿ]/.test(prim)) {
+        // hífen no fim da linha: tira (palavra quebrada) ou mantém ("colocá-lo", "elementos-chave")
+        const esq = fim.slice(0, -1).match(/[\p{L}]+$/u)?.[0] || '', dir = prim.match(/^[\p{L}]+/u)?.[0] || '';
+        const composto = revisorPDF && dir.length > 1 && !revisorPDF.plausivel(esq + dir) && revisorPDF.ehPalavra(esq) && revisorPDF.ehPalavra(dir);
+        u.t = CLITICOS.test(prim) || composto ? fim : fim.slice(0, -1);
+      }
       else u.t = fim + ' ';
     }
-    l.runs.forEach((r, k) => { const t = k === 0 ? r.t.replace(/^\s+/, '') : r.t; const v = runs[runs.length - 1]; if (v && v.b === r.b && v.i === r.i && !v.sup && !r.sup) v.t += t; else runs.push({ ...r, t }); });
+    l.runs.forEach((r, k) => { const t = k === 0 ? r.t.replace(/^\s+/, '') : r.t; const v = runs[runs.length - 1]; if (v && v.b === r.b && v.i === r.i && !!v.ileg === !!r.ileg && !v.sup && !r.sup) v.t += t; else runs.push({ ...r, t }); });
   };
   for (let n = 0; n < pags.length; n++) {
     const p = pags[n], pg = n + 1;
@@ -309,6 +405,7 @@ async function lerPDF(buf, nome, prog) {
     let render = null;
     const fila = [...p.linhas.map(l => ({ l, y: l.y })), ...figsTxt.map(r => ({ f: r, y: r.y2 }))].sort((a, b) => a.y - b.y);
     let antL = null;
+    const prox = new Map(); fila.forEach((it, i) => { if (it.l) prox.set(it.l, fila[i + 1]?.l || null); });
     for (const item of fila) {
       if (item.f) {
         fecha(); const r = item.f;
@@ -318,33 +415,40 @@ async function lerPDF(buf, nome, prog) {
       }
       const l = item.l, t = l.texto, rel = l.size / corpo, larg = p.dir - p.esq;
       if (/^[\s_\-–—*•·~=.°ºo0]{3,}$/.test(t) && t.replace(/\s/g, '').length <= 40 && !/[a-z]{2}/i.test(t.replace(/[oº°]/g, ''))) { fecha(); if (blocos.length && blocos[blocos.length - 1].tipo !== 'hr') blocos.push({ tipo: 'hr', pg }); antL = null; ultima = null; continue; }
-      const centro = Math.abs((l.x + l.x2) / 2 - (p.esq + p.dir) / 2) < larg * .07 && (l.x2 - l.x) < larg * .82 && l.x > p.esq + corpo * 1.2;
+      const centro = Math.abs((l.x + l.x2) / 2 - (p.esq + p.dir) / 2) < larg * .07 && (l.x2 - l.x) < larg * .82 && l.x > p.esq + corpo * 1.2 && l.x2 < p.dir - corpo * 1.2
+        && l.x - p.esq > recuoTipico + corpo * 1.2; // perto do recuo normal (ou de um diálogo sem travessão): é parágrafo curto, não centralizado
       const gapAntes = antL ? l.y - antL.y : null;
       const caixa = t.length >= 3 && t.length < 70 && t.replace(/[^A-Za-zÀ-ÿ]/g, '').length > 2 && t === t.toUpperCase() && /[A-ZÀ-Ý]/.test(t);
       let nivel = 0;
       if (t.length < 110 && !l.capitular) {
         if (rel >= 1.45) nivel = 2; else if (rel >= 1.14) nivel = 3;
+        // subtítulo sem negrito: linha curta, sem pontuação no fim, com espaço em branco antes e depois
+        else if (t.length < 70 && t.split(' ').length <= 9 && /^[\p{Lu}"“]/u.test(t) && !/[.,;:!?…"”»\-]$/.test(t) && !/[.!?…]\s/.test(t) && !(prox.get(l) && /^\p{Ll}/u.test(prox.get(l).texto)) && !l.toc && gapAntes != null && gapAntes > entre * 1.8 && prox.get(l) && prox.get(l).y - l.y > entre * 1.5 && (!ultima || /[.!?:…"”»)]['"”»]?$/.test(ultima.texto))) nivel = 4;
         else if ((l.bold && t.length < 80 && !/[,;]$/.test(t) && (centro || gapAntes == null || gapAntes > entre * 1.45)) || (caixa && (centro || gapAntes == null || gapAntes > entre * 1.45))) nivel = 4;
       }
       if (nivel && l.toc) nivel = 0;
       if (l.numerado) nivel = 2;
       if (nivel) {
         const u = blocos[blocos.length - 1];
-        if (!par && !l.numerado && u && u.tipo === 'h' && u.nivel === nivel && u.pg === pg && antL && gapAntes < l.size * 2.4) { u.texto += ' ' + t; antL = l; continue; }
+        if (!par && !l.numerado && u && u.tipo === 'h' && u.nivel === nivel && u.pg === pg && antL && gapAntes < l.size * 2.4) { u.texto += (/\d-$/.test(u.texto) && /^\d/.test(t) ? '' : ' ') + t; antL = l; continue; }
         fecha(); blocos.push({ tipo: 'h', nivel, texto: t, pg, centro, numerado: !!l.numerado }); antL = l; ultima = null; continue;
       }
       const recuo = l.x - p.esq > corpo * .7 && !centro;
       let novo = !par;
-      if (par) {
+      // frase pela metade + linha começando com minúscula = continuação, mesmo com margem torta no PDF
+      // (o buraco pode ser maior: alguns PDFs têm um número de página perdido no meio da folha)
+      const continua = par && ultima && !par.centro && !/[.!?;…]['"”»)]*$/.test(ultima.texto) && /^\p{Ll}/u.test(t) && Math.abs(rel - par.rel) <= .13 && (gapAntes == null || gapAntes <= entre * 7);
+      if (continua) { }
+      else if (par) {
         if (par.centro !== centro) novo = true;
         else if (gapAntes != null && gapAntes > entre * 1.5) novo = true;
         else if (Math.abs(rel - par.rel) > .13) novo = true;
         else if (recuo && !(ultima && Math.abs(ultima.x - l.x) < corpo * .5 && ultima.pagN === n)) novo = true;
-        else if (ultima && ultima.x2 < ultima.dir - corpo * 2.4 && /[.!?:;"”»)…]['"”»]?$/.test(ultima.texto) && !centro) novo = true;
+        else if (ultima && ultima.x2 < ultima.dir - corpo * 2.4 && /[.!?:;"”»)…]['"”»]?$/.test(ultima.texto) && !centro && (recuo || !temRecuo || /:$/.test(ultima.texto) || ultima.x2 < ultima.dir - larg * .35)) novo = true;
       }
       if (par && !!par.toc !== !!l.toc) novo = true;
-      if (novo) { fecha(); par = { tipo: 'p', runs: [], pg, centro, rel, nlin: 1, toc: !!l.toc, capitular: !!l.capitular, citacao: !l.capitular && l.x > p.esq + corpo * 1.8 && l.x2 < p.dir - corpo * 1.8 && !centro }; l.runs.forEach(r => par.runs.push({ ...r })); par.runs[0].t = par.runs[0].t.replace(/^\s+/, ''); }
-      else { juntaTexto(par.runs, l); par.nlin++; }
+      if (novo) { fecha(); par = { tipo: 'p', runs: [], pg, centro, rel, nlin: 1, toc: !!l.toc, capitular: !!l.capitular, geo: [{ x: l.x, x2: l.x2, esq: p.esq, dir: p.dir }] }; l.runs.forEach(r => par.runs.push({ ...r })); par.runs[0].t = par.runs[0].t.replace(/^\s+/, ''); }
+      else { juntaTexto(par.runs, l); par.nlin++; par.geo.push({ x: l.x, x2: l.x2, esq: p.esq, dir: p.dir }); }
       ultima = { x: l.x, x2: l.x2, texto: t, dir: p.dir, pagN: n }; antL = l;
     }
     antL = null; // a página acabou: o parágrafo pode continuar na próxima
@@ -354,7 +458,13 @@ async function lerPDF(buf, nome, prog) {
   // "Arquivo de riqueza nº 1" + a linha seguinte curta ("As pessoas ricas pensam grande") = um título só
   for (let j = blocos.length - 2; j >= 0; j--) {
     const b = blocos[j], s = blocos[j + 1];
-    if (b.numerado && s.tipo === 'p' && s.nlin <= 2 && !s.toc) { const t = s.runs.map(r => r.t).join('').trim(); if (t.length < 110 && !/[,;:]$/.test(t)) { b.titulo = t; b.texto += ' · ' + t; blocos.splice(j + 1, 1); } }
+    if (b.numerado && s.tipo === 'p' && s.nlin <= 2 && !s.toc) {
+      let t = s.runs.map(r => r.t).join('').trim(), quantos = 1;
+      // título em duas partes: "...acreditam na seguinte idéia:" + "Eu crio a minha própria vida."
+      const s2 = blocos[j + 2];
+      if (/:$/.test(t) && s2 && s2.tipo === 'p' && s2.nlin <= 2 && !s2.toc) { const t2 = s2.runs.map(r => r.t).join('').trim(); if (/^["“'‘«]/.test(t2) && (t + t2).length < 150) { t += ' ' + t2; quantos = 2; } }
+      if (t.length < 150 && !/[,;:]$/.test(t)) { b.titulo = t; b.texto += ' · ' + t; blocos.splice(j + 1, quantos); }
+    }
   }
 
   // capítulos: pelo sumário do PDF, se tiver; senão pelos títulos
@@ -418,9 +528,12 @@ async function lerPDF(buf, nome, prog) {
     const ini = inicios[c].i, fim = c + 1 < inicios.length ? inicios[c + 1].i : blocos.length;
     if (fim <= ini) continue;
     let corte = ini, tam = 0;
+    const tamB = b => b.tipo === 'p' ? b.runs.reduce((s, r) => s + r.t.length, 0) : 50;
+    let resta = 0; for (let j = ini; j < fim; j++) resta += tamB(blocos[j]);
     for (let j = ini; j <= fim; j++) {
-      const b = blocos[j]; if (j < fim) tam += b.tipo === 'p' ? b.runs.reduce((s, r) => s + r.t.length, 0) : 50;
-      if (j === fim || (tam > 60000 && b.tipo === 'p' && j > corte)) {
+      const b = blocos[j]; if (j < fim) { const k = tamB(b); tam += k; resta -= k; }
+      if (j === fim && corte >= fim) break; // o último corte caiu no fim: não sobra capítulo vazio
+      if (j === fim || (tam > 60000 && resta > 8000 && b.tipo === 'p' && j > corte)) { // não corta se sobrar só um pedacinho
         const fatia = blocos.slice(corte, j === fim ? fim : j + 1), parte = corte === ini;
         const titBase = inicios[c].t || fatia.find(b => b.tipo === 'h')?.texto || (c === 0 ? 'Início' : `Parte ${c + 1}`);
         caps.push(montaCap(fatia, parte ? titBase : titBase + ' (continuação)', parte, repetido));
@@ -431,7 +544,7 @@ async function lerPDF(buf, nome, prog) {
   }
   // subtítulos dentro dos capítulos entram no sumário
   const tocFinal = [];
-  const subBom = (s, e) => { const letras = s.t.replace(/[^\p{L}]/gu, '').length; return letras >= 4 && letras / s.t.replace(/\s/g, '').length > .6 && !e.t.includes(s.t) && !/^(isbn|cip|cdd|cdu|copyright|©)/i.test(s.t); };
+  const subBom = (s, e) => { const letras = s.t.replace(/[^\p{L}]/gu, '').length; return letras >= 4 && letras / s.t.replace(/\s/g, '').length > .6 && !e.t.includes(s.t) && !/^(isbn|cip|cdd|cdu|copyright|©)/i.test(s.t) && !/[.!?…]\s+\p{Lu}/u.test(s.t) && s.t.length <= 90; }; // duas frases = fala, não subtítulo
   for (const e of toc) { tocFinal.push(e); if (e.frente && toc.length >= 3) continue; for (const s of caps[e.cap].subs) if (subBom(s, e)) tocFinal.push({ t: s.t, cap: e.cap, off: s.off, n: (e.n || 1) + 1 }); }
   const amostra = caps.slice(0, 3).map(c => textoDeHtml(c.html)).join(' ');
   return { ...base, temTexto: true, caps, toc: tocFinal.slice(0, 600), imgs, lang: detectaLingua(amostra) };
@@ -454,12 +567,12 @@ function montaCap(blocos, titulo, abre, repetido = () => false) {
     const runs = b.runs; if (runs.length) runs[runs.length - 1].t = runs[runs.length - 1].t.replace(/\s+$/, '');
     const todoB = runs.every(r => r.b || !r.t.trim()), todoI = runs.every(r => r.i || !r.t.trim());
     let inner = '';
-    for (const r of runs) { let s = esc(r.t); if (r.sup) s = `<sup>${s}</sup>`; else { if (r.i && !todoI) s = `<i>${s}</i>`; if (r.b && !todoB) s = `<b>${s}</b>`; } inner += s; }
+    for (const r of runs) { let s = esc(r.t); if (r.ileg) s = `<span class="ilegivel" title="Trecho ilegível no arquivo original">${s}</span>`; if (r.sup) s = `<sup>${s}</sup>`; else { if (r.i && !todoI) s = `<i>${s}</i>`; if (r.b && !todoB) s = `<b>${s}</b>`; } inner += s; }
     const txt = runs.map(r => r.t).join('');
     if (!txt.trim()) continue;
     if (todoI) inner = `<i>${inner}</i>`; if (todoB) inner = `<b>${inner}</b>`;
     const cls = [b.centro ? 'c' : '', b.citacao ? 'cit' : '', primeiroP && txt.length > 140 ? 'capitular' : ''].filter(Boolean).join(' ');
-    if (txt.length > 140) primeiroP = false;
+    if (txt.length > 140 || /:\s*$/.test(txt)) primeiroP = false; // "Contra-capa:" é rótulo: o texto depois não abre capítulo
     html += b.citacao ? `<blockquote><p>${inner}</p></blockquote>` : `<p${cls ? ` class="${cls}"` : ''}>${inner}</p>`;
     off += txt.length;
   }
@@ -664,7 +777,7 @@ async function mostraEstante() {
   if (rec) {
     const e = E[rec.id], m = tempoRestante(rec, e), pct = Math.round((e.pct || 0) * 100);
     let trecho = '';
-    try { if (e.modo !== 'orig') { const c = await DB.get('conteudo', rec.id); const t = textoDeHtml(c.caps[e.cap]?.html || ''); trecho = t.slice(e.off, e.off + 260).replace(/\s+/g, ' ').trim(); trecho = trecho.replace(/\s\S*$/, '') + '…'; } } catch { }
+    try { if (e.modo !== 'orig') { const c = await DB.get('conteudo', rec.id); const t = textoDeHtml(c.caps[e.cap]?.html || ''); trecho = t.slice(e.off, e.off + 260).replace(/([.!?:…]['"”»]?)(?=[\p{Lu}“«])/gu, '$1 ').replace(/\s+/g, ' ').trim(); trecho = trecho.replace(/\s\S*$/, '') + '…'; } } catch { }
     cont.hidden = false;
     cont.innerHTML = `<div class="cont-card" data-id="${rec.id}">${capaHTML(rec)}<div><div class="cont-rot">Continuar lendo · ${quando(e.ultimo)}</div><h2>${esc(rec.titulo)}</h2><div class="cont-autor">${esc(rec.autor)}</div>${trecho ? `<p class="cont-trecho">${esc(trecho)}</p>` : ''}<div class="cont-prog"><div class="barra-prog"><i style="width:${pct}%"></i></div><span>${pct}% lido${m && e.modo !== 'orig' ? ` · faltam uns ${fmtMin(m)}` : ''}</span></div></div></div>`;
   } else cont.hidden = true;

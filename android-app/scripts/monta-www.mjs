@@ -10,7 +10,7 @@ const app = join(aqui, '..'), site = join(app, '..'), www = join(app, 'www'), nm
 rmSync(www, { recursive: true, force: true });
 mkdirSync(join(www, 'vendor', 'fonts'), { recursive: true });
 
-for (const f of ['index.html', 'estilo.css', 'app.js', 'leitor.js', 'extras.js', 'icone.svg', 'icone-192.png', 'icone-512.png'])
+for (const f of ['index.html', 'estilo.css', 'app.js', 'revisor.js', 'leitor.js', 'extras.js', 'icone.svg', 'icone-192.png', 'icone-512.png'])
   cpSync(join(site, f), join(www, f));
 cpSync(join(site, 'exemplo'), join(www, 'exemplo'), { recursive: true });
 cpSync(join(app, 'nativo.js'), join(www, 'nativo.js'));

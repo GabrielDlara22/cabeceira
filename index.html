@@ -11,6 +11,12 @@
 <meta name="theme-color" content="#f4efe6">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
+<!-- iPhone/iPad: vira app pelo Safari ("Adicionar à Tela de Início") -->
+<link rel="apple-touch-icon" href="icone-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cabeceira">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/literata@5/index.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/literata@5/wght-italic.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5/index.css">
@@ -68,7 +74,7 @@
   </section>
 
   <footer class="rodape">
-    <p class="so-web"><a href="https://github.com/GabrielDlara22/cabeceira/releases/latest/download/cabeceira.apk"><b>📱 Baixar o app para Android</b></a> · abre PDF e EPUB direto pelo celular, funciona sem internet.</p>
+    <p class="so-web"><a href="https://github.com/GabrielDlara22/cabeceira/releases/latest/download/cabeceira.apk"><b>📱 Baixar o app para Android</b></a> · abre PDF e EPUB direto pelo celular, funciona sem internet.<br><b>🍎 No iPhone e iPad:</b> abra este site no Safari, toque em <i>Compartilhar</i> e depois em <i>Adicionar à Tela de Início</i>. Ele vira um app, com ícone próprio e funcionando sem internet.</p>
     <p>A Cabeceira lê seus livros no próprio navegador: nenhum livro é enviado para servidor nenhum. Depois de aberta uma vez, funciona sem internet.</p>
     <p>Feita com <a href="https://mozilla.github.io/pdf.js/">pdf.js</a>, <a href="https://github.com/101arrowz/fflate">fflate</a> e fontes do <a href="https://fontsource.org">Fontsource</a>. Definições do <a href="https://pt.wiktionary.org">Wikcionário</a>, <a href="https://dicionario-aberto.net">Dicionário Aberto</a> e <a href="https://pt.wikipedia.org">Wikipédia</a>. <a href="https://github.com/GabrielDlara22/cabeceira">Código aberto</a>.</p>
   </footer>
@@ -185,6 +191,7 @@
 </svg>
 
 <script src="app.js"></script>
+<script src="revisor.js"></script>
 <script src="leitor.js"></script>
 <script src="extras.js"></script>
 </body>

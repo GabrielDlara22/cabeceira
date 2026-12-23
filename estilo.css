@@ -144,6 +144,7 @@ body[data-tema=eink] .borda, body[data-tema=preto] .borda, #livro.cheio .borda {
 .app-android .so-web { display: none }
 #fluxo .dupla .num { display: block; font-size: .6em; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--tinta2); margin-bottom: .7em }
 #fluxo .dupla .tit { display: block }
+#fluxo .ilegivel { color: var(--tinta2); text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, currentColor 55%, transparent); text-underline-offset: .2em; cursor: help }
 #fluxo .abre::before { content: ''; display: block; width: 2.2em; height: 1px; background: var(--tinta2); opacity: .55; margin: 0 auto 1.1em }
 #fluxo img { display: block; max-width: 100%; max-height: calc(var(--ch) - 2.5em); height: auto; margin: .9em auto; break-inside: avoid; object-fit: contain }
 #fluxo img.pagina-inteira { max-height: calc(var(--ch) - 4px); margin: 0 auto }
@@ -160,6 +161,8 @@ body[data-tema=noite] #fluxo img, body[data-tema=preto] #fluxo img { filter: bri
 #fluxo hr::after { content: '⁂'; color: var(--tinta2); font-size: 1.05em; letter-spacing: .3em }
 #fluxo a[data-alvo], #fluxo a[data-ext] { color: var(--acento); text-decoration: none; cursor: pointer }
 #fluxo sup { line-height: 0 }
+#fluxo p.capitular { text-indent: 0 }
+#fluxo p { text-wrap: pretty } /* o navegador escolhe quebras de linha mais equilibradas (menos espaços esticados) */
 #fluxo .capitular::first-letter { float: left; font-size: calc(var(--entre) * 2.75em); line-height: .82; padding: .05em .09em 0 0; margin-top: .04em; font-weight: 500; color: var(--acento) }
 @supports (initial-letter: 3) { #fluxo .capitular::first-letter { float: none; initial-letter: 3; font-size: inherit; line-height: inherit; padding: 0; margin: 0 .1em 0 0 } }
 #fluxo.sem-capitular .capitular::first-letter { float: none; initial-letter: normal; font-size: inherit; line-height: inherit; padding: 0; margin: 0; color: inherit; font-weight: inherit }
