@@ -20,33 +20,47 @@ try {
   foto('01-abertura');
 
   // conecta no WebView pelo DevTools (o APK de teste é "debuggable")
-  let sock = '';
-  for (let i = 0; i < 30 && !sock; i++) { const m = adb('shell', 'cat', '/proc/net/unix').match(/webview_devtools_remote_\d+/); if (m) sock = m[0]; else await espera(1000); }
-  if (!sock) throw new Error('não achei o DevTools do WebView');
-  adb('forward', 'tcp:9222', 'localabstract:' + sock);
-  const pg = (await (await fetch('http://127.0.0.1:9222/json')).json()).find(p => p.type === 'page');
-  const ws = new WebSocket(pg.webSocketDebuggerUrl);
-  await new Promise((ok, erro) => { ws.onopen = ok; ws.onerror = erro; });
+  // (re)conecta: se a página cair ou o app reiniciar, acha o WebView de novo e segue o teste
+  let ws = null, aberto = false, pidApp = '';
   let id = 0; const pend = new Map(); const erros = [];
-  ws.onmessage = ev => {
+  const pid = () => spawnSync('adb', ['shell', 'pidof', PKG], { encoding: 'utf8' }).stdout.trim();
+  async function conecta() {
+    let sock = '';
+    for (let i = 0; i < 30 && !sock; i++) { const m = adb('shell', 'cat', '/proc/net/unix').match(/webview_devtools_remote_\d+/); if (m) sock = m[0]; else await espera(1000); }
+    if (!sock) throw new Error('não achei o DevTools do WebView');
+    adb('forward', 'tcp:9222', 'localabstract:' + sock);
+    let pg = null;
+    for (let i = 0; i < 20 && !pg; i++) { try { pg = (await (await fetch('http://127.0.0.1:9222/json')).json()).find(p => p.type === 'page'); } catch { } if (!pg) await espera(1000); }
+    if (!pg) throw new Error('o WebView não tem página aberta');
+    ws = new WebSocket(pg.webSocketDebuggerUrl);
+    await new Promise((ok, erro) => { ws.onopen = ok; ws.onerror = erro; });
+    aberto = true; ws.onmessage = recebe;
+    ws.onclose = () => {
+      aberto = false; log(`DevTools desconectou (app ${pid() === pidApp ? 'continua o mesmo processo: a página recarregou' : pid() ? 'REINICIOU' : 'FECHOU'})`);
+      for (const [, r] of pend) r({ result: { exceptionDetails: { text: 'a conexão caiu no meio do comando' } } }); pend.clear();
+    };
+    pidApp = pid();
+    await cdp('Runtime.enable'); await cdp('Log.enable');
+  }
+  function recebe(ev) {
     const m = JSON.parse(ev.data);
     if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); }
     else if (m.method === 'Runtime.exceptionThrown') erros.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
     else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') erros.push(m.params.args.map(a => a.value ?? (a.preview ? JSON.stringify(Object.fromEntries((a.preview.properties || []).map(p => [p.name, p.value]))) : a.description)).join(' ') + ' @ ' + (m.params.stackTrace?.callFrames?.[0] ? `${m.params.stackTrace.callFrames[0].url.split('/').pop()}:${m.params.stackTrace.callFrames[0].lineNumber + 1}` : '?'));
     else if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') erros.push(m.params.entry.text + ' ' + (m.params.entry.url || ''));
-  };
+  }
   // cada comando tem prazo: se o app travar ou a página cair, o teste anota e segue (em vez de morrer calado)
   const cdp = (method, params = {}) => new Promise(r => {
-    const i = ++id; const t = setTimeout(() => { pend.delete(i); r({ result: { exceptionDetails: { text: `sem resposta em 90 s (${method})` } } }); }, 90000);
+    const i = ++id; const t = setTimeout(() => { pend.delete(i); r({ result: { exceptionDetails: { text: `sem resposta em 45 s (${method})` } } }); }, 45000);
     pend.set(i, m => { clearTimeout(t); r(m); }); ws.send(JSON.stringify({ id: i, method, params }));
   });
-  ws.onclose = () => log('DevTools desconectou (a página caiu ou recarregou)');
   const js = async expr => {
+    if (!aberto) { try { await espera(3000); if (!pid()) { log('o app fechou: abrindo de novo'); adb('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`); await espera(8000); } await conecta(); log('reconectou; o app mostra:', (await cdp('Runtime.evaluate', { expression: `JSON.stringify({ livroAberto: typeof L !== 'undefined' && L.aberto, url: location.href })`, returnByValue: true })).result?.result?.value); } catch (e) { return 'ERRO: não reconectou: ' + e.message; } }
     const r = await cdp('Runtime.evaluate', { expression: `(async()=>{ ${expr} })()`, awaitPromise: true, returnByValue: true });
     if (r.result?.exceptionDetails) return 'ERRO: ' + (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text);
     return r.result?.result?.value;
   };
-  await cdp('Runtime.enable'); await cdp('Log.enable');
+  await conecta();
   // recarrega para pegar também os erros do carregamento
   await js('location.reload()'); await espera(8000);
 
