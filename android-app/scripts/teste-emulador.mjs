@@ -35,7 +35,12 @@ try {
     else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') erros.push(m.params.args.map(a => a.value ?? a.description).join(' '));
     else if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') erros.push(m.params.entry.text + ' ' + (m.params.entry.url || ''));
   };
-  const cdp = (method, params = {}) => new Promise(r => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+  // cada comando tem prazo: se o app travar ou a página cair, o teste anota e segue (em vez de morrer calado)
+  const cdp = (method, params = {}) => new Promise(r => {
+    const i = ++id; const t = setTimeout(() => { pend.delete(i); r({ result: { exceptionDetails: { text: `sem resposta em 90 s (${method})` } } }); }, 90000);
+    pend.set(i, m => { clearTimeout(t); r(m); }); ws.send(JSON.stringify({ id: i, method, params }));
+  });
+  ws.onclose = () => log('DevTools desconectou (a página caiu ou recarregou)');
   const js = async expr => {
     const r = await cdp('Runtime.evaluate', { expression: `(async()=>{ ${expr} })()`, awaitPromise: true, returnByValue: true });
     if (r.result?.exceptionDetails) return 'ERRO: ' + (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text);
@@ -48,6 +53,8 @@ try {
   log('ambiente:', await js(`return { nativo: !!window.Capacitor?.isNativePlatform?.(), android: document.documentElement.classList.contains('app-android'), voz: typeof speechSynthesis, tela: innerWidth + 'x' + innerHeight, webview: navigator.userAgent.match(/Chrome\\/[\\d.]+/)?.[0] }`));
   log('letras:', await js(`await document.fonts.ready; await Promise.all(['Literata Variable','Inter Variable','EB Garamond Variable'].map(f => document.fonts.load('16px "' + f + '"'))); return [...new Set([...document.fonts].filter(f => f.status === 'loaded').map(f => f.family))]`));
   log('bibliotecas:', await js(`await pdfjs(); await script(LIB.fflate); return { pdfjs: typeof pdfjsLib, fflate: typeof fflate, de: LIB.pdf }`));
+  log('erros ao abrir:', erros.length ? erros : 'nenhum');
+  log('tela inicial:', await js(`return { vazio: !document.querySelector('#vazio')?.hidden, estante: document.querySelectorAll('#grade .livro, #grade > *').length, soWeb: getComputedStyle(document.querySelector('.so-web')).display }`));
 
   log('exemplo:', await js(`document.querySelector('#btExemplo').click(); for (let i = 0; i < 60 && !L.aberto; i++) await espera(500); await espera(3000); return { aberto: L.aberto, titulo: L.livro?.titulo, caps: L.cont?.caps.length, pag: document.querySelector('#lPag')?.textContent, n: L.n }`));
   foto('02-livro');
@@ -88,5 +95,6 @@ try {
   log('FALHOU:', e.stack || String(e));
   foto('99-falha');
 }
+try { log('logcat (erros):', spawnSync('adb', ['logcat', '-d', '-s', 'Capacitor/Console:E', 'chromium:E', 'AndroidRuntime:E'], { encoding: 'utf8', maxBuffer: 16e6 }).stdout.split('\n').slice(-60).join('\n')); } catch { }
 writeFileSync('telas/relatorio.txt', rel.join('\n') + '\n');
 process.exit(0);
