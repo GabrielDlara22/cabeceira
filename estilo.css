@@ -141,6 +141,7 @@ body[data-tema=eink] .borda, body[data-tema=preto] .borda, #livro.cheio .borda {
 #fluxo h1, #fluxo h2, #fluxo h3, #fluxo h4, #fluxo h5, #fluxo h6 { font-weight: 600; line-height: 1.25; text-align: center; text-indent: 0; hyphens: manual; break-after: avoid; break-inside: avoid; margin: 1.4em 0 .9em }
 #fluxo h1 { font-size: 1.55em } #fluxo h2 { font-size: 1.38em } #fluxo h3 { font-size: 1.16em } #fluxo h4, #fluxo h5, #fluxo h6 { font-size: 1em }
 #fluxo .abre { margin-top: 2.6em }
+.app-android .so-web { display: none }
 #fluxo .dupla .num { display: block; font-size: .6em; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--tinta2); margin-bottom: .7em }
 #fluxo .dupla .tit { display: block }
 #fluxo .abre::before { content: ''; display: block; width: 2.2em; height: 1px; background: var(--tinta2); opacity: .55; margin: 0 auto 1.1em }

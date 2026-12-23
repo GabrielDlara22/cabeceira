@@ -4,6 +4,8 @@
 
 👉 **[Abrir a Cabeceira](https://gabrieldlara22.github.io/cabeceira/)**
 
+📱 **[Baixar o app para Android (APK)](https://github.com/GabrielDlara22/cabeceira/releases/latest/download/cabeceira.apk)**
+
 ![Página inicial](docs/inicio.jpg)
 
 A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta para o lado, perde a linha. A Cabeceira pega o texto do PDF e **monta um livro de novo**, com parágrafos, capítulos, hifenização e páginas que viram de verdade, do tamanho certo para a sua tela.
@@ -51,6 +53,23 @@ A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta pa
 - Instale na tela inicial (PWA) e abra PDFs e EPUBs direto pelo sistema.
 - Funciona **sem internet** depois da primeira visita.
 - Tela não apaga enquanto você lê; tela cheia com `F`.
+
+## App para Android
+
+O app tem tudo o que o site tem, e mais:
+
+- **Funciona sem internet desde a primeira vez**: as bibliotecas e as letras vão dentro do app.
+- **"Abrir com Cabeceira"**: toque num PDF ou EPUB no gerenciador de arquivos, no WhatsApp, no Drive ou no e-mail, e ele abre direto no app. Também dá para *compartilhar* um livro com a Cabeceira.
+- **Voz do próprio Android** para ouvir o livro.
+- Barras do sistema na cor do tema de leitura, tela cheia de verdade e tela que não apaga enquanto você lê.
+- Destaques e citações salvos em `Downloads/Cabeceira`.
+
+**Como instalar:**
+1. No celular, baixe o [cabeceira.apk](https://github.com/GabrielDlara22/cabeceira/releases/latest/download/cabeceira.apk).
+2. Toque no arquivo baixado. Se o Android pedir, permita "instalar apps desta fonte" para o navegador ou para o gerenciador de arquivos.
+3. Pronto: a Cabeceira aparece junto com os seus apps.
+
+O APK é compilado pelo próprio GitHub a partir deste código ([veja o processo](.github/workflows/android.yml)) e testado num emulador Android antes de cada versão. O projeto do app fica em [`android-app/`](android-app) e usa o [Capacitor](https://capacitorjs.com/).
 
 ## Atalhos
 

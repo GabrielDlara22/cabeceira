@@ -1,0 +1,142 @@
+name: App Android
+
+# Compila o APK a partir do mesmo código do site, testa num emulador Android
+# e, quando sai uma versão (tag v1.0.0, v1.1.0…), publica o APK em Releases.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Compilar o APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: android-app/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Montar o app (site + bibliotecas e letras embutidas)
+        run: node scripts/monta-www.mjs
+
+      - name: Copiar para o projeto Android
+        run: npx cap sync android
+
+      - name: Versão
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF_NAME#v}"; else V="1.0-dev.${GITHUB_RUN_NUMBER}"; fi
+          echo "CABECEIRA_VERSAO=$V" >> "$GITHUB_ENV"
+          echo "Versão: $V"
+
+      - name: Chave de assinatura
+        env:
+          KS: ${{ secrets.CABECEIRA_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS" ]; then echo "::error::Falta o segredo CABECEIRA_KEYSTORE_B64"; exit 1; fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/cabeceira.p12"
+          echo "CABECEIRA_KEYSTORE=$RUNNER_TEMP/cabeceira.p12" >> "$GITHUB_ENV"
+
+      - name: Compilar
+        working-directory: android-app/android
+        env:
+          CABECEIRA_KEYSTORE_SENHA: ${{ secrets.CABECEIRA_KEYSTORE_SENHA }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease assembleDebug --no-daemon --stacktrace
+
+      - name: Separar os APKs
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk cabeceira.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk cabeceira-teste.apk
+          ls -lh *.apk
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs cabeceira.apk | head -n 5 || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: |
+            android-app/cabeceira.apk
+            android-app/cabeceira-teste.apk
+
+  teste:
+    name: Testar num emulador Android
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: android-app
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Ligar a aceleração do emulador (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Rodar o app no emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: android-app
+          script: node scripts/teste-emulador.mjs cabeceira-teste.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: telas-do-teste
+          path: android-app/telas/
+
+  publicar:
+    name: Publicar em Releases
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [apk, teste]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      - name: Criar a versão com o APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "Cabeceira ${GITHUB_REF_NAME} para Android" --notes "Baixe o **cabeceira.apk** abaixo e abra no celular. Veja como instalar no README."
+          gh release upload "$GITHUB_REF_NAME" cabeceira.apk -R "$GITHUB_REPOSITORY" --clobber

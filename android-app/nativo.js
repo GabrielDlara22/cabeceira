@@ -1,0 +1,95 @@
+'use strict';
+/* =========================================================
+   Cabeceira · ponte com o Android (só roda dentro do app)
+   Troca o que o WebView não tem pelo jeito nativo:
+   voz, salvar/compartilhar, tela acesa, tela cheia e "Abrir com".
+   ========================================================= */
+(() => {
+  const C = window.Capacitor;
+  if (!C?.isNativePlatform?.()) return;
+  const N = C.registerPlugin('Cabeceira'), TTS = C.registerPlugin('TextToSpeech');
+  document.documentElement.classList.add('app-android');
+
+  const paraBase64 = blob => new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = erro; r.readAsDataURL(blob); });
+
+  // salvar: vai para a pasta Downloads do celular
+  window.salvaArquivo = async (blob, nome) => {
+    try { await N.salvar({ nome: nome.replace(/[\\/:*?"<>|]+/g, ' ').trim(), mime: blob.type || 'application/octet-stream', dados: await paraBase64(blob) }); toast('Salvo em Downloads'); }
+    catch (e) { toast('Não consegui salvar: ' + (e?.message || e)); }
+  };
+  window.podeCompartilhar = () => true;
+  window.compartilhaArquivo = async (blob, nome, texto) => {
+    try { await N.compartilhar({ nome, mime: blob.type || 'application/octet-stream', dados: await paraBase64(blob), texto: texto || '' }); } catch { }
+  };
+
+  // tela acesa enquanto lê
+  window.pedeTelaAcesa = () => N.telaAcesa({ ligada: true }).catch(() => { });
+  window.soltaTela = () => N.telaAcesa({ ligada: false }).catch(() => { });
+
+  // tela cheia: esconde as barras do Android
+  let imersivo = false;
+  window.telaCheia = () => { imersivo = !imersivo; N.imersivo({ ligado: imersivo }).catch(() => { }); };
+
+  // voz: o WebView do Android não tem speechSynthesis, então usamos a voz do sistema pelo plugin
+  let vozesN = [];
+  const carregaVozes = () => TTS.getSupportedVoices().then(r => { vozesN = (r.voices || []).map((v, i) => ({ i, name: v.name || v.voiceURI || `Voz ${i + 1}`, lang: (v.lang || '').replace('_', '-'), voiceURI: v.voiceURI, default: !!v.default })); }).catch(() => { });
+  carregaVozes();
+  let atual = null;
+  class Fala { constructor(t) { this.text = t; this.lang = 'pt-BR'; this.rate = 1; this.voice = null; this.onend = null; this.onerror = null; } }
+  const voz = {
+    getVoices: () => vozesN,
+    onvoiceschanged: null,
+    get speaking() { return !!atual; },
+    speak(u) {
+      atual = u;
+      const op = { text: u.text, lang: u.voice?.lang || u.lang || 'pt-BR', rate: u.rate || 1, pitch: 1, volume: 1, queueStrategy: 0 };
+      if (u.voice && Number.isInteger(u.voice.i)) op.voice = u.voice.i;
+      TTS.speak(op).then(() => { if (atual === u) { atual = null; u.onend?.({}); } })
+        .catch(e => { if (atual === u) { atual = null; u.onerror?.({ error: String(e?.message || e) }); } });
+    },
+    cancel() { const u = atual; atual = null; TTS.stop().catch(() => { }); if (u) u.onerror?.({ error: 'interrupted' }); },
+    pause() { this.cancel(); }, resume() { }
+  };
+  Object.defineProperty(window, 'speechSynthesis', { value: voz, configurable: true });
+  window.SpeechSynthesisUtterance = Fala;
+  // se não tiver voz em português, oferece instalar
+  const iniciaVozOrig = window.iniciaVoz;
+  window.iniciaVoz = async off => {
+    if (!vozesN.length) await carregaVozes();
+    if (!vozesN.length) { toast('Instale uma voz em Configurações › Acessibilidade › Texto para fala'); TTS.openInstall?.().catch(() => { }); return; }
+    return iniciaVozOrig(off);
+  };
+
+  // barras do Android com a cor do tema (o site já atualiza a <meta name="theme-color">)
+  let corAtual = '';
+  const pintaBarras = (forcar) => {
+    const cor = document.querySelector('meta[name=theme-color]')?.content || '#f4efe6';
+    if (cor === corAtual && !forcar) return; corAtual = cor;
+    const m = cor.match(/^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i);
+    const lum = m ? (0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16)) / 255 : 1;
+    N.corBarras({ cor: m ? '#' + m.slice(1).join('') : '#f4efe6', escuro: lum < 0.5 }).catch(() => { });
+  };
+  new MutationObserver(() => pintaBarras()).observe(document.head, { subtree: true, attributes: true, attributeFilter: ['content'] });
+  addEventListener('resize', () => setTimeout(() => pintaBarras(true), 300)); // ao girar a tela o Android repinta as barras
+
+  // "Abrir com Cabeceira" (PDF/EPUB tocado no gerenciador de arquivos, WhatsApp, Drive…)
+  let pronto = false; const fila = [];
+  const abreDoSistema = async a => {
+    if (!a?.caminho) return;
+    if (!pronto) { fila.push(a); return; }
+    try {
+      const r = await fetch(C.convertFileSrc(a.caminho)); if (!r.ok) throw new Error('não consegui ler o arquivo');
+      const b = await r.blob();
+      await importa([new File([b], a.nome || 'livro', { type: a.mime || b.type })]);
+    } catch (e) { toast('Não consegui abrir: ' + (e?.message || e)); }
+  };
+  N.addListener('arquivo', abreDoSistema);
+  addEventListener('DOMContentLoaded', () => {
+    pintaBarras(true);
+    setTimeout(async () => {
+      pronto = true;
+      for (const a of fila.splice(0)) await abreDoSistema(a);
+      N.arquivoPendente().then(abreDoSistema).catch(() => { });
+    }, 500);
+  });
+})();

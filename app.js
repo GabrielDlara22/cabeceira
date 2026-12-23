@@ -20,6 +20,14 @@ function script(src) {
 }
 async function pdfjs() { await script(LIB.pdf); pdfjsLib.GlobalWorkerOptions.workerSrc = LIB.pdfw; return pdfjsLib; }
 
+// salvar um arquivo (no app Android isto é trocado por "salvar em Downloads")
+async function salvaArquivo(blob, nome) {
+  const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+}
+// compartilhar (no navegador usa o Web Share; no app, o compartilhar do Android)
+const podeCompartilhar = blob => !!navigator.canShare?.({ files: [new File([blob], 'x.png', { type: blob.type })] });
+async function compartilhaArquivo(blob, nome, texto) { await navigator.share({ files: [new File([blob], nome, { type: blob.type })], text: texto }).catch(() => { }); }
+
 let _toastT;
 function toast(msg, ms = 2800) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(_toastT); _toastT = setTimeout(() => t.classList.remove('on'), ms); }
 function prep(tit, sub = '', p = null) {
@@ -666,7 +674,7 @@ async function menuLivro(id) {
   const l = await DB.get('livros', id), e = await DB.get('estado', id);
   const v = await dialogo({ titulo: l.titulo, html: `<dl class="info-livro"><dt>Autor</dt><dd>${esc(l.autor || '—')}</dd><dt>Formato</dt><dd>${l.tipo.toUpperCase()}${l.paginas ? ` · ${l.paginas} páginas` : ''}</dd><dt>Lido</dt><dd>${Math.round((e?.pct || 0) * 100)}%${e?.segundos ? ` em ${fmtMin(e.segundos / 60)}` : ''}</dd><dt>Destaques</dt><dd>${e?.destaques?.length || 0}</dd><dt>Arquivo</dt><dd>${esc(l.nome || '')}</dd></dl>`, botoes: [{ t: 'Remover da estante', v: 'apagar', perigo: true }, { t: 'Baixar arquivo', v: 'baixar' }, { t: 'Ler', v: 'ler', pri: true }] });
   if (v === 'ler') abreLivro(id);
-  if (v === 'baixar') { const a = await DB.get('arquivos', id); if (a) { const u = URL.createObjectURL(a.blob), el = document.createElement('a'); el.href = u; el.download = l.nome || l.titulo; el.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); } }
+  if (v === 'baixar') { const a = await DB.get('arquivos', id); if (a) await salvaArquivo(a.blob, l.nome || l.titulo); }
   if (v === 'apagar') {
     const c = await dialogo({ titulo: 'Remover este livro?', texto: `"${l.titulo}" sai da estante junto com ${e?.destaques?.length ? `os ${e.destaques.length} destaques e ` : ''}o progresso de leitura. O arquivo original no seu computador ou celular não é afetado.`, botoes: [{ t: 'Cancelar', v: false }, { t: 'Remover', v: true, perigo: true }] });
     if (c) { for (const s of ['livros', 'conteudo', 'estado', 'arquivos']) await DB.del(s, id); urlsCapa.delete(id); toast('Livro removido'); mostraEstante(); }
@@ -693,7 +701,7 @@ function liga() {
   addEventListener('drop', e => { e.preventDefault(); prof = 0; document.body.classList.remove('arrastando'); if (e.dataTransfer?.files?.length) importa([...e.dataTransfer.files]); });
   // aberto pelo sistema ("Abrir com Cabeceira" no app instalado)
   if ('launchQueue' in window) launchQueue.setConsumer(async p => { if (p.files?.length) importa(await Promise.all(p.files.map(h => h.getFile()))); });
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('sw.js').catch(() => { });
   mostraEstante().then(async () => { const ult = localStorage.getItem('cabeceira.aberto'); if (ult && await DB.get('livros', ult)) abreLivro(ult); });
 }
 document.addEventListener('DOMContentLoaded', liga);

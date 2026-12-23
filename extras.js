@@ -136,12 +136,12 @@ function montaNotas(c, aba = 'dest') {
     const f = e.target.closest('[data-f]'); if (f) { const x = F[+f.dataset.f]; if (x.orig) { if (L.modo !== 'orig') await trocaModo(); O.pag = x.p; await mostraOrig(); } else { if (L.modo === 'orig') await trocaModo(); await vaiPara(x.cap, x.off); } salvaPos(); if (pertoDoFim()) fechaPaineis(); }
   };
 }
-function exportaDestaques(modo) {
+async function exportaDestaques(modo) {
   const l = L.livro, D = [...L.est.destaques].sort((a, b) => a.cap - b.cap || a.a - b.a);
   let md = `# ${l.titulo}\n${l.autor ? `*${l.autor}*\n` : ''}\n${plural(D.length, 'destaque')} · exportado da Cabeceira em ${new Date().toLocaleDateString('pt-BR')}\n`; let cap = -1;
   for (const d of D) { if (d.cap !== cap) { cap = d.cap; md += `\n## ${L.cont.caps[cap]?.t || ''}\n`; } md += `\n> ${d.txt.replace(/\n/g, ' ')}\n${d.nota ? `\n**Nota:** ${d.nota}\n` : ''}`; }
   if (modo === 'copia') { navigator.clipboard?.writeText(md).then(() => toast('Destaques copiados')); return; }
-  const u = URL.createObjectURL(new Blob([md], { type: 'text/markdown' })), a = document.createElement('a'); a.href = u; a.download = `${l.titulo} - destaques.md`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+  await salvaArquivo(new Blob([md], { type: 'text/markdown' }), `${l.titulo} - destaques.md`);
 }
 
 /* ---- mais ---- */
@@ -510,12 +510,12 @@ async function citacaoImagem(txt, e = 0) {
   g.fillStyle = est.sub; g.font = 'italic 400 30px "Literata Variable", Georgia, serif'; g.fillText(L.livro.titulo.slice(0, 54), 130, yA + 108);
   g.font = '500 24px "Inter Variable", sans-serif'; g.globalAlpha = .55; g.textAlign = 'right'; g.fillText('lido na Cabeceira', W - 110, H - 96); g.globalAlpha = 1; g.textAlign = 'left';
   const blob = await new Promise(ok => c.toBlob(ok, 'image/png')), u = URL.createObjectURL(blob);
-  const podeComp = navigator.canShare?.({ files: [new File([blob], 'citacao.png', { type: 'image/png' })] });
+  const podeComp = podeCompartilhar(blob);
   const v = await dialogo({ titulo: 'Citação em imagem', html: `<img class="citacao-prev" src="${u}" alt="Prévia da citação"><div class="segm" style="margin-bottom:4px">${ESTILOS_CIT.map((s, i) => `<button data-est="${i}" class="${i === e ? 'on' : ''}" type="button">${s.n}</button>`).join('')}</div>`, botoes: [{ t: 'Fechar', v: false }, ...(podeComp ? [{ t: 'Compartilhar', v: 'comp' }] : []), { t: 'Baixar imagem', v: 'baixar', pri: true }] });
   setTimeout(() => URL.revokeObjectURL(u), 3000);
   const troca = $('#dlg')._troca; if (troca != null) { $('#dlg')._troca = null; return citacaoImagem(txt, troca); }
-  if (v === 'baixar') { const a = document.createElement('a'); a.href = u; a.download = `citação - ${L.livro.titulo}.png`; a.click(); toast('Imagem salva'); }
-  else if (v === 'comp') { navigator.share({ files: [new File([blob], 'citacao.png', { type: 'image/png' })], text: `${L.livro.titulo}${L.livro.autor ? ' — ' + L.livro.autor : ''}` }).catch(() => { }); }
+  if (v === 'baixar') { await salvaArquivo(blob, `citação - ${L.livro.titulo}.png`); toast('Imagem salva'); }
+  else if (v === 'comp') await compartilhaArquivo(blob, 'citacao.png', `${L.livro.titulo}${L.livro.autor ? ' — ' + L.livro.autor : ''}`);
 }
 $('#dlg').addEventListener('click', e => { const b = e.target.closest('[data-est]'); if (!b) return; const d = $('#dlg'); d._troca = +b.dataset.est; d.close(); });
 

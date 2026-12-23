@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone da Cabeceira: livro aberto com fita marcadora (mesmo desenho do icone.svg do site) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="768"
+    android:viewportHeight="768">
+    <group android:translateX="128" android:translateY="128">
+        <path android:fillColor="#FCF9F2" android:pathData="M96,152c54,-22 108,-22 160,14v226c-52,-36 -106,-36 -160,-14z" />
+        <path android:fillColor="#EFE4D0" android:pathData="M416,152c-54,-22 -108,-22 -160,14v226c52,-36 106,-36 160,-14z" />
+        <path android:fillColor="#2B2621" android:fillAlpha="0.85" android:pathData="M300,150h40v118l-20,-16 -20,16z" />
+    </group>
+</vector>

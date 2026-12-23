@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.gabrieldlara22.cabeceira",
+  "appName": "Cabeceira",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#efe8db",
+    "allowMixedContent": false
+  }
+}

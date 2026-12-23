@@ -1,0 +1,92 @@
+// Testa o APK num emulador Android (roda no GitHub Actions).
+// Abre o app, lê o livro de exemplo, vira páginas, testa voz, dicionário, tema, tela cheia,
+// salvar em Downloads, "Abrir com" e o botão voltar. Tira fotos da tela em telas/.
+import { execFileSync, spawnSync } from 'node:child_process';
+import { writeFileSync, mkdirSync } from 'node:fs';
+
+const PKG = 'io.github.gabrieldlara22.cabeceira';
+const APK = process.argv[2] || 'cabeceira-teste.apk';
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8' });
+const espera = ms => new Promise(r => setTimeout(r, ms));
+mkdirSync('telas', { recursive: true });
+const rel = [];
+const log = (...a) => { const s = a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); console.log(s); rel.push(s); };
+const foto = n => { const r = spawnSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 }); writeFileSync(`telas/${n}.png`, r.stdout); log('foto', n); };
+
+try {
+  log('instala:', adb('install', '-r', APK).trim());
+  adb('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`);
+  await espera(15000);
+  foto('01-abertura');
+
+  // conecta no WebView pelo DevTools (o APK de teste é "debuggable")
+  let sock = '';
+  for (let i = 0; i < 30 && !sock; i++) { const m = adb('shell', 'cat', '/proc/net/unix').match(/webview_devtools_remote_\d+/); if (m) sock = m[0]; else await espera(1000); }
+  if (!sock) throw new Error('não achei o DevTools do WebView');
+  adb('forward', 'tcp:9222', 'localabstract:' + sock);
+  const pg = (await (await fetch('http://127.0.0.1:9222/json')).json()).find(p => p.type === 'page');
+  const ws = new WebSocket(pg.webSocketDebuggerUrl);
+  await new Promise((ok, erro) => { ws.onopen = ok; ws.onerror = erro; });
+  let id = 0; const pend = new Map(); const erros = [];
+  ws.onmessage = ev => {
+    const m = JSON.parse(ev.data);
+    if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); }
+    else if (m.method === 'Runtime.exceptionThrown') erros.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+    else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') erros.push(m.params.args.map(a => a.value ?? a.description).join(' '));
+    else if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') erros.push(m.params.entry.text + ' ' + (m.params.entry.url || ''));
+  };
+  const cdp = (method, params = {}) => new Promise(r => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+  const js = async expr => {
+    const r = await cdp('Runtime.evaluate', { expression: `(async()=>{ ${expr} })()`, awaitPromise: true, returnByValue: true });
+    if (r.result?.exceptionDetails) return 'ERRO: ' + (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text);
+    return r.result?.result?.value;
+  };
+  await cdp('Runtime.enable'); await cdp('Log.enable');
+  // recarrega para pegar também os erros do carregamento
+  await js('location.reload()'); await espera(8000);
+
+  log('ambiente:', await js(`return { nativo: !!window.Capacitor?.isNativePlatform?.(), android: document.documentElement.classList.contains('app-android'), voz: typeof speechSynthesis, tela: innerWidth + 'x' + innerHeight, webview: navigator.userAgent.match(/Chrome\\/[\\d.]+/)?.[0] }`));
+  log('letras:', await js(`await document.fonts.ready; await Promise.all(['Literata Variable','Inter Variable','EB Garamond Variable'].map(f => document.fonts.load('16px "' + f + '"'))); return [...new Set([...document.fonts].filter(f => f.status === 'loaded').map(f => f.family))]`));
+  log('bibliotecas:', await js(`await pdfjs(); await script(LIB.fflate); return { pdfjs: typeof pdfjsLib, fflate: typeof fflate, de: LIB.pdf }`));
+
+  log('exemplo:', await js(`document.querySelector('#btExemplo').click(); for (let i = 0; i < 60 && !L.aberto; i++) await espera(500); await espera(3000); return { aberto: L.aberto, titulo: L.livro?.titulo, caps: L.cont?.caps.length, pag: document.querySelector('#lPag')?.textContent, n: L.n }`));
+  foto('02-livro');
+  log('vira:', await js(`await vira(1); await espera(1300); await vira(1); await espera(1300); return document.querySelector('#lPag').textContent`));
+  foto('03-virou');
+  log('barras:', await js(`alternaUI(true); await espera(800); return { topo: getComputedStyle(document.querySelector('#barra-topo')).transform }`));
+  foto('04-menu');
+  log('dicionario:', await js(`alternaUI(false); await abreDicionario('livro', { top: 300, bottom: 320, left: 100, width: 50, right: 150, height: 20 }); await espera(6000); return document.querySelector('#pop')?.innerText.slice(0, 160)`));
+  foto('05-dicionario');
+  log('voz:', await js(`document.querySelector('#pop').hidden = true; const v = speechSynthesis.getVoices().length; await iniciaVoz(); await espera(5000); const s = { vozes: v, falando: speechSynthesis.speaking, player: !document.querySelector('#voz').hidden, frase: Voz.i }; await espera(4000); s.fraseDepois = Voz.i; pararVoz(); return s`));
+  log('noite:', await js(`conf.tema = 'noite'; salvaConf(); aplicaAparencia(true); await espera(1500); return document.querySelector('meta[name=theme-color]').content`));
+  foto('06-noite');
+  log('tela cheia:', await js(`telaCheia(); await espera(1500); return innerWidth + 'x' + innerHeight`));
+  foto('07-tela-cheia');
+  await js(`telaCheia(); await espera(1000); conf.tema = 'papel'; salvaConf(); aplicaAparencia(true); return 1`);
+  log('salvar:', await js(`await salvaArquivo(new Blob(['teste da Cabeceira'], { type: 'text/plain' }), 'teste-cabeceira.txt'); await espera(1500); return 'ok'`));
+  log('Downloads:', spawnSync('adb', ['shell', 'ls', '/sdcard/Download/Cabeceira/'], { encoding: 'utf8' }).stdout.trim());
+
+  // "Abrir com": coloca um EPUB no cache do app e manda o Android abrir com a Cabeceira
+  await js(`await fechaLivro(); return 1`);
+  adb('push', '../exemplo/dom-casmurro.epub', '/data/local/tmp/livro.epub');
+  adb('shell', 'chmod', '644', '/data/local/tmp/livro.epub');
+  adb('shell', `run-as ${PKG} sh -c 'mkdir -p cache/teste && cat /data/local/tmp/livro.epub > cache/teste/Livro\\ aberto\\ pelo\\ sistema.epub'`);
+  adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-t', 'application/epub+zip', '-d', `content://${PKG}.fileprovider/my_cache_images/teste/Livro%20aberto%20pelo%20sistema.epub`, '-n', `${PKG}/.MainActivity`);
+  await espera(9000);
+  log('abrir com:', await js(`return { aberto: L.aberto, titulo: L.livro?.titulo, nome: L.livro?.nome }`));
+  foto('08-abrir-com');
+
+  // botão voltar: do livro para a estante (não pode fechar o app)
+  adb('shell', 'input', 'keyevent', '4'); await espera(2500);
+  log('voltar:', await js(`return { aberto: L.aberto, estante: !document.querySelector('#estante').hidden }`));
+  log('app na frente:', /cabeceira/.test(adb('shell', 'dumpsys', 'activity', 'activities').match(/topResumedActivity.*|mResumedActivity.*/)?.[0] || ''));
+  foto('09-estante');
+
+  log('erros no console:', erros.length ? erros : 'nenhum');
+  ws.close();
+} catch (e) {
+  log('FALHOU:', e.stack || String(e));
+  foto('99-falha');
+}
+writeFileSync('telas/relatorio.txt', rel.join('\n') + '\n');
+process.exit(0);
