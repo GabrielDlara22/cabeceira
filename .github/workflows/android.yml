@@ -114,8 +114,13 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          # memória e processadores de um celular de verdade: com o padrão, o emulador caía ao abrir o 2º livro
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
+          disk-size: 6000M
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -memory 4096
           working-directory: android-app
           script: node scripts/teste-emulador.mjs cabeceira-teste.apk
 
