@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cabeceira · leia PDF e EPUB como se fosse um livro de verdade</title>
+<meta name="description" content="Leitor de livros no navegador: vira página como livro de papel, transforma PDF em livro de verdade, dicionário, destaques, leitura em voz alta, sons de chuva e lareira. Seus livros não saem do seu aparelho.">
+<meta property="og:title" content="Cabeceira · leia como se fosse um livro de verdade">
+<meta property="og:description" content="PDF e EPUB com página que vira de verdade, dicionário, destaques, voz, modo noite e sons de chuva. Grátis e sem enviar seus livros para ninguém.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#f4efe6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/literata@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/literata@5/wght-italic.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/source-serif-4@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/source-serif-4@5/wght-italic.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/eb-garamond@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/eb-garamond@5/wght-italic.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/merriweather@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/merriweather@5/wght-italic.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/atkinson-hyperlegible@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/atkinson-hyperlegible@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/atkinson-hyperlegible@5/400-italic.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/opendyslexic@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/opendyslexic@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/opendyslexic@5/400-italic.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body data-tema="papel">
+
+<!-- ============ ESTANTE ============ -->
+<main id="estante">
+  <header class="topo">
+    <div class="marca"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 7.5c4-1.6 8-1.6 12 1v18c-4-2.6-8-2.6-12-1z" fill="currentColor" opacity=".9"/><path d="M28 7.5c-4-1.6-8-1.6-12 1v18c4-2.6 8-2.6 12-1z" fill="currentColor" opacity=".55"/></svg><span>Cabeceira</span></div>
+    <div class="topo-acoes">
+      <button class="btn-ic" id="btEstat" title="Seu hábito de leitura"><svg><use href="#i-grafico"/></svg></button>
+      <button class="btn-ic" id="btTemaApp" title="Claro / escuro"><svg><use href="#i-lua"/></svg></button>
+      <label class="btn pri" title="Abrir PDF, EPUB, TXT ou CBZ"><svg><use href="#i-mais"/></svg><span>Adicionar livro</span><input type="file" class="arq" accept=".pdf,.epub,.txt,.cbz,application/pdf,application/epub+zip,text/plain" multiple hidden></label>
+    </div>
+  </header>
+
+  <section id="continuar" hidden></section>
+
+  <section id="vazio" hidden>
+    <div class="vazio-livro" aria-hidden="true"><div class="vl-esq"></div><div class="vl-dir"></div></div>
+    <h1>Sua mesa de cabeceira, em qualquer tela.</h1>
+    <p>Abra um PDF ou EPUB e leia como num livro de papel: a página vira de verdade, a letra fica do seu jeito, e o PDF vira um livro que se ajusta à tela. Seus livros ficam só no seu aparelho.</p>
+    <div class="vazio-acoes">
+      <label class="btn pri grande"><svg><use href="#i-mais"/></svg><span>Abrir um livro</span><input type="file" class="arq" accept=".pdf,.epub,.txt,.cbz,application/pdf,application/epub+zip,text/plain" multiple hidden></label>
+      <button class="btn grande" id="btExemplo"><svg><use href="#i-livro"/></svg><span>Ler Dom Casmurro (exemplo)</span></button>
+    </div>
+    <ul class="destaques-app">
+      <li><b>Vira página de verdade</b><span>Folheie como papel, ou desligue a animação no modo e-ink</span></li>
+      <li><b>PDF vira livro</b><span>Texto refeito para a sua tela, sem zoom nem rolar para o lado</span></li>
+      <li><b>Toque numa palavra</b><span>Dicionário, Wikipédia e tradução na hora</span></li>
+      <li><b>Ouça o livro</b><span>Leitura em voz alta que vira as páginas sozinha</span></li>
+      <li><b>Chuva e lareira</b><span>Sons ambiente gerados no próprio aparelho</span></li>
+      <li><b>Onde parei?</b><span>Ao voltar, o trecho em que você parou</span></li>
+    </ul>
+  </section>
+
+  <section id="prateleira-sec" hidden>
+    <div class="sec-tit"><h2>Estante</h2><div class="ordem"><button data-ord="recente" class="on">Recentes</button><button data-ord="titulo">Título</button><button data-ord="progresso">Progresso</button></div></div>
+    <div id="prateleira"></div>
+    <p class="exemplo-link"><button class="link" id="btExemplo2">Adicionar Dom Casmurro, de Machado de Assis (domínio público)</button></p>
+  </section>
+
+  <footer class="rodape">
+    <p>A Cabeceira lê seus livros no próprio navegador: nenhum livro é enviado para servidor nenhum. Depois de aberta uma vez, funciona sem internet.</p>
+    <p>Feita com <a href="https://mozilla.github.io/pdf.js/">pdf.js</a>, <a href="https://github.com/101arrowz/fflate">fflate</a> e fontes do <a href="https://fontsource.org">Fontsource</a>. Definições do <a href="https://pt.wiktionary.org">Wikcionário</a>, <a href="https://dicionario-aberto.net">Dicionário Aberto</a> e <a href="https://pt.wikipedia.org">Wikipédia</a>. <a href="https://github.com/GabrielDlara22/cabeceira">Código aberto</a>.</p>
+  </footer>
+  <div id="soltar"><div><svg><use href="#i-livro"/></svg><b>Solte o livro aqui</b><span>PDF, EPUB, TXT ou CBZ</span></div></div>
+</main>
+
+<!-- ============ LEITOR ============ -->
+<div id="leitor" hidden>
+  <div id="mesa">
+    <div id="livro">
+      <div class="borda esq"></div><div class="borda dir"></div>
+      <div id="folhas">
+        <div class="cab c-esq"></div><div class="cab c-dir"></div>
+        <div id="clip"><div id="fluxo"></div><div id="orig"></div></div>
+        <div class="folio f-esq"></div><div class="folio f-dir"></div>
+      </div>
+      <div class="lombada"></div>
+      <div class="fita" title="Página marcada"></div>
+    </div>
+  </div>
+  <div id="regua" hidden><div class="r-cima"></div><div class="r-baixo"></div></div>
+  <div id="luz"></div>
+
+  <div id="barra-topo" class="barra">
+    <button class="btn-ic" id="btVoltar" title="Voltar à estante (Esc)"><svg><use href="#i-voltar"/></svg></button>
+    <div class="b-tit"><b id="lTitulo"></b><span id="lCap"></span></div>
+    <div class="b-acoes">
+      <button class="btn-ic" data-painel="sumario" title="Sumário (S)"><svg><use href="#i-lista"/></svg></button>
+      <button class="btn-ic" data-painel="busca" title="Buscar no livro (Ctrl+F)"><svg><use href="#i-busca"/></svg></button>
+      <button class="btn-ic" data-painel="aparencia" title="Letra e aparência (A)"><svg><use href="#i-aa"/></svg></button>
+      <button class="btn-ic" data-painel="notas" title="Destaques e marcadores (N)"><svg><use href="#i-caneta"/></svg></button>
+      <button class="btn-ic" id="btMarcar" title="Marcar esta página (M)"><svg><use href="#i-fita"/></svg></button>
+      <button class="btn-ic" data-painel="mais" title="Mais: ouvir, sons, leitura rápida…"><svg><use href="#i-pontos"/></svg></button>
+    </div>
+  </div>
+  <div id="barra-base" class="barra">
+    <div class="b-info"><span id="lPag"></span><span id="lResta"></span></div>
+    <div class="b-trilho"><div id="trilhoCaps"></div><input type="range" id="trilho" min="0" max="1000" value="0" aria-label="Posição no livro"><output id="trilhoDica"></output></div>
+    <div class="b-info dir"><span id="lPct"></span><span id="lImpresso"></span></div>
+  </div>
+
+  <div id="menuSel" class="flutua" hidden>
+    <div class="cores"><button data-cor="amarelo" title="Destacar em amarelo"></button><button data-cor="verde" title="Verde"></button><button data-cor="azul" title="Azul"></button><button data-cor="rosa" title="Rosa"></button><button data-cor="sublinhado" title="Sublinhar">S</button></div>
+    <div class="ms-acoes">
+      <button data-ms="nota"><svg><use href="#i-nota"/></svg>Nota</button>
+      <button data-ms="dic"><svg><use href="#i-dic"/></svg>Dicionário</button>
+      <button data-ms="ouvir"><svg><use href="#i-som"/></svg>Ouvir</button>
+      <button data-ms="copiar"><svg><use href="#i-copiar"/></svg>Copiar</button>
+      <button data-ms="imagem"><svg><use href="#i-imagem"/></svg>Citação</button>
+      <button data-ms="apagar" hidden><svg><use href="#i-lixo"/></svg>Apagar</button>
+    </div>
+  </div>
+
+  <div id="pop" class="flutua pop" hidden></div>
+  <div id="ondeParei" hidden></div>
+
+  <aside id="painel" hidden><div class="p-cab"><h3 id="pTit"></h3><button class="btn-ic" id="pFecha" title="Fechar (Esc)"><svg><use href="#i-x"/></svg></button></div><div id="pCorpo"></div></aside>
+
+  <div id="voz" class="mini" hidden>
+    <button class="btn-ic" id="vzPlay" title="Pausar / continuar"><svg><use href="#i-pausa"/></svg></button>
+    <div class="vz-info"><b>Lendo em voz alta</b><span id="vzInfo"></span></div>
+    <button class="btn-ic" id="vzMenos" title="Mais devagar">−</button><span id="vzVel">1,0×</span><button class="btn-ic" id="vzMais" title="Mais rápido">+</button>
+    <button class="btn-ic" id="vzPara" title="Parar"><svg><use href="#i-x"/></svg></button>
+  </div>
+  <div id="rapida" hidden>
+    <div class="rp-topo"><span id="rpInfo"></span><button class="btn-ic" id="rpSai" title="Voltar ao livro (Esc)"><svg><use href="#i-x"/></svg></button></div>
+    <div class="rp-centro"><div class="rp-guia"></div><div class="rp-palavra"><span class="rp-a"></span><span class="rp-o"></span><span class="rp-b"></span></div><div class="rp-guia"></div></div>
+    <div class="rp-ctx" id="rpCtx"></div>
+    <div class="rp-ctl">
+      <button class="btn-ic" id="rpVolta" title="Frase anterior (←)">«</button>
+      <button class="btn-ic grande" id="rpPlay" title="Pausar / continuar (espaço)"><svg><use href="#i-pausa"/></svg></button>
+      <button class="btn-ic" id="rpVai" title="Próxima frase (→)">»</button>
+      <label class="rp-vel"><input type="range" id="rpPpm" min="150" max="900" step="25" value="320"><span id="rpPpmV">320 palavras/min</span></label>
+    </div>
+  </div>
+</div>
+
+<div id="prep" hidden><div class="prep-caixa"><div class="prep-livro"><i></i><i></i><i></i></div><b id="prepTit">Preparando o livro…</b><span id="prepSub"></span><div class="prep-barra"><i id="prepBarra"></i></div></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="dlg"></dialog>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="i-livro" viewBox="0 0 24 24"><path d="M3 5.5c3-1.2 6-1.2 9 .8v13c-3-2-6-2-9-.8zM21 5.5c-3-1.2-6-1.2-9 .8v13c3-2 6-2 9-.8z" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"/></symbol>
+    <symbol id="i-voltar" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-lista" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-aa" viewBox="0 0 24 24"><path d="M2.5 19L8 5l5.5 14M4.6 14h6.8M14.5 19l3.5-9 3.5 9M15.6 16.2h4.8" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-caneta" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/></symbol>
+    <symbol id="i-fita" viewBox="0 0 24 24"><path d="M7 3.5h10v17l-5-4-5 4z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pontos" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-nota" viewBox="0 0 24 24"><path d="M5 4h14v12l-4 4H5zM15 20v-4h4M8.5 9h7M8.5 12.5h5" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-dic" viewBox="0 0 24 24"><path d="M5 4.5h11a3 3 0 013 3v12H8a3 3 0 01-3-3zM5 16.5a3 3 0 013-3h11" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"/><path d="M9 8.5h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-som" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M15.5 8.5V6a1.5 1.5 0 00-1.5-1.5H6A1.5 1.5 0 004.5 6v8A1.5 1.5 0 006 15.5h2.5" stroke="currentColor" stroke-width="1.7" fill="none"/></symbol>
+    <symbol id="i-imagem" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M7.5 11.5c0-2 1-3 2.5-3.2M12.5 11.5c0-2 1-3 2.5-3.2M7.5 11.5h2.6v3H7.5zM12.5 11.5h2.6v3h-2.6z" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linejoin="round"/></symbol>
+    <symbol id="i-lixo" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+    <symbol id="i-grafico" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="i-lua" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 119.5 4a6.5 6.5 0 0010.5 10.5z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/></symbol>
+    <symbol id="i-cheia" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chuva" viewBox="0 0 24 24"><path d="M7 15a4.5 4.5 0 01-.6-9 6 6 0 0111.4 1.6A3.7 3.7 0 0117.5 15" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round"/><path d="M9 17.5l-1 2.5M13 17.5l-1 2.5M17 17.5l-1 2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-raio" viewBox="0 0 24 24"><path d="M13 3L5 13.5h6l-1 7.5 8-10.5h-6z" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pessoas" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M3 19.5c.8-3.5 3.2-5.2 6-5.2s5.2 1.7 6 5.2M15.5 5.2a3.2 3.2 0 010 5.8M18 14.6c1.6.8 2.6 2.4 3 4.9" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="i-regua" viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="1.5" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M6.5 8v3M10.5 8v4M14.5 8v3M18.5 8v4" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v5h5" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"/><path d="M9 13h6M9 16.5h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-relogio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M12 7.5V12l3 2" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="i-olho" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" stroke="currentColor" stroke-width="1.7" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7" fill="none"/></symbol>
+  </defs>
+</svg>
+
+<script src="app.js"></script>
+<script src="leitor.js"></script>
+<script src="extras.js"></script>
+</body>
+</html>

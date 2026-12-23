@@ -1,0 +1,17 @@
+// Cabeceira: funciona sem internet depois da primeira visita
+const VERSAO = 'cabeceira-v1';
+const APP = ['./', 'index.html', 'estilo.css', 'app.js', 'leitor.js', 'extras.js', 'icone.svg', 'icone-192.png', 'icone-512.png', 'manifest.webmanifest'];
+self.addEventListener('install', e => { e.waitUntil(caches.open(VERSAO).then(c => c.addAll(APP)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO && k !== 'cabeceira-cdn').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET') return;
+  // bibliotecas e fontes de CDN: guarda e usa do cache
+  if (/cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com/.test(u.host)) {
+    e.respondWith(caches.open('cabeceira-cdn').then(async c => { const r = await c.match(e.request); if (r) return r; const n = await fetch(e.request); if (n.ok) c.put(e.request, n.clone()); return n; }));
+    return;
+  }
+  if (u.origin !== location.origin) return;
+  // o próprio app: rede primeiro (pega atualizações), cache se estiver sem internet
+  e.respondWith(fetch(e.request).then(r => { if (r.ok) { const cp = r.clone(); caches.open(VERSAO).then(c => c.put(e.request, cp)); } return r; }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
+});

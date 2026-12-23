@@ -1,0 +1,95 @@
+# 📖 Cabeceira
+
+**Leia PDF e EPUB como se fosse um livro de verdade.** Direto no navegador, sem instalar nada, sem conta, e seus livros não saem do seu aparelho.
+
+👉 **[Abrir a Cabeceira](https://gabrieldlara22.github.io/cabeceira/)**
+
+![Página inicial](docs/inicio.jpg)
+
+A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta para o lado, perde a linha. A Cabeceira pega o texto do PDF e **monta um livro de novo**, com parágrafos, capítulos, hifenização e páginas que viram de verdade, do tamanho certo para a sua tela.
+
+![Lendo Dom Casmurro com o dicionário aberto](docs/dicionario.jpg)
+
+## O que ela faz
+
+### Parece um livro
+- **Página que vira de verdade**: folheie como papel (animação 3D), deslize, ou desligue tudo no modo e-ink.
+- **Duas páginas lado a lado** em telas grandes, uma só no celular.
+- Título do capítulo no alto, número da página embaixo, **letra capitular**, fita marcadora e a "grossura" das páginas que muda conforme você avança.
+- Texto justificado com **hifenização em português**, como num livro impresso.
+
+### PDF vira livro
+- O texto do PDF é refeito: junta as linhas quebradas, separa os parágrafos, tira cabeçalho, rodapé e número de página, e mantém **negrito, itálico e imagens**.
+- **Acha os capítulos sozinha**: pelo sumário do PDF; se não tiver, lendo o **sumário impresso** nas primeiras páginas; ou pelos títulos repetidos ("Capítulo 3", "Parte 2"…).
+- Quer ver o original? Um toque e você vê as **páginas originais** (com as margens brancas cortadas), na mesma página em que estava.
+- Também abre **EPUB**, **TXT** e quadrinhos **CBZ**.
+
+### Do seu jeito
+- 6 temas: Papel, Sépia, Cinza, Noite, Preto e **E-ink**.
+- 7 letras, incluindo **Atkinson Hyperlegible** (baixa visão) e **OpenDyslexic** (dislexia).
+- Tamanho, espaço entre linhas, margens, peso da letra, alinhamento, brilho e **luz quente** para ler à noite.
+
+![Tema noite com destaque](docs/noite.jpg)
+
+### Para ler melhor
+- **Toque numa palavra**: dicionário (Wikcionário), Wikipédia e tradução.
+- **Destaques** em 4 cores, sublinhado e **notas**; exporte tudo em Markdown.
+- **Busca** no livro inteiro (sem se preocupar com acentos).
+- **Personagens e termos (X-Ray)**: os nomes que mais aparecem e onde aparecem.
+- **Ouça o livro**: leitura em voz alta que grifa a frase e vira as páginas sozinha, com **timer para dormir**.
+- **Leitura rápida** (uma palavra por vez, com a letra-foco destacada).
+- **Régua de leitura** para não perder a linha.
+- **Sons ambiente**: chuva, tempestade, lareira e mar, gerados no próprio aparelho.
+- **Citação em imagem**: transforma um trecho numa imagem bonita para compartilhar.
+
+### Hábito
+- "**Onde parei?**": ao voltar depois de um tempo, mostra o trecho em que você parou.
+- Quanto falta para acabar o capítulo e o livro, no **seu** ritmo de leitura.
+- Meta diária, dias seguidos lendo, minutos por dia e palavras por minuto.
+
+### Funciona como app
+- Instale na tela inicial (PWA) e abra PDFs e EPUBs direto pelo sistema.
+- Funciona **sem internet** depois da primeira visita.
+- Tela não apaga enquanto você lê; tela cheia com `F`.
+
+## Atalhos
+
+| Tecla | Faz |
+|---|---|
+| `→` `Espaço` `PageDown` | próxima página |
+| `←` `PageUp` | página anterior |
+| `Ctrl+F` ou `/` | buscar |
+| `S` | sumário |
+| `A` | aparência |
+| `N` | notas e destaques |
+| `M` | marcar página |
+| `F` | tela cheia |
+| `Esc` | fechar painel / voltar |
+
+## Privacidade
+
+Nada é enviado para servidor nenhum. Os livros, destaques e o progresso ficam guardados no próprio navegador (IndexedDB). A internet só é usada para baixar as bibliotecas e fontes na primeira vez, e quando você consulta o dicionário ou a Wikipédia.
+
+## Feito com
+
+- [PDF.js](https://mozilla.github.io/pdf.js/) (Mozilla): lê e desenha os PDFs
+- [fflate](https://github.com/101arrowz/fflate): abre EPUB e CBZ
+- [Fontsource](https://fontsource.org/): Literata, Source Serif 4, EB Garamond, Merriweather, Inter, Atkinson Hyperlegible e OpenDyslexic
+- [Wikcionário](https://pt.wiktionary.org/), [Dicionário Aberto](https://dicionario-aberto.net/) e [Wikipédia](https://pt.wikipedia.org/)
+- Livro de exemplo: *Dom Casmurro*, de Machado de Assis, em domínio público, do [Projeto Gutenberg](https://www.gutenberg.org/ebooks/55752)
+
+Sem framework e sem etapa de build: é HTML, CSS e JavaScript puro.
+
+## Rodar no seu computador
+
+```bash
+git clone https://github.com/GabrielDlara22/cabeceira.git
+cd cabeceira
+python -m http.server 8000
+```
+
+E abra `http://localhost:8000`.
+
+## Licença
+
+MIT
