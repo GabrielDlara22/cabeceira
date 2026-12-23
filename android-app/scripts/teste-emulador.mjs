@@ -24,6 +24,7 @@ try {
   let ws = null, aberto = false, pidApp = '';
   let id = 0; const pend = new Map(); const erros = [];
   const pid = () => spawnSync('adb', ['shell', 'pidof', PKG], { encoding: 'utf8' }).stdout.trim();
+  const emuladorVivo = () => spawnSync('adb', ['get-state'], { encoding: 'utf8' }).stdout.trim() === 'device';
   async function conecta() {
     let sock = '';
     for (let i = 0; i < 30 && !sock; i++) { const m = adb('shell', 'cat', '/proc/net/unix').match(/webview_devtools_remote_\d+/); if (m) sock = m[0]; else await espera(1000); }
@@ -36,7 +37,8 @@ try {
     await new Promise((ok, erro) => { ws.onopen = ok; ws.onerror = erro; });
     aberto = true; ws.onmessage = recebe;
     ws.onclose = () => {
-      aberto = false; log(`DevTools desconectou (app ${pid() === pidApp ? 'continua o mesmo processo: a página recarregou' : pid() ? 'REINICIOU' : 'FECHOU'})`);
+      aberto = false; if (!emuladorVivo()) { log('DevTools desconectou: O EMULADOR DO GITHUB CAIU (não é o app)'); for (const [, r] of pend) r({ result: { exceptionDetails: { text: 'o emulador caiu' } } }); pend.clear(); return; }
+      log(`DevTools desconectou (app ${pid() === pidApp ? 'continua o mesmo processo: a página recarregou' : pid() ? 'REINICIOU' : 'FECHOU'})`);
       for (const [, r] of pend) r({ result: { exceptionDetails: { text: 'a conexão caiu no meio do comando' } } }); pend.clear();
     };
     pidApp = pid();
@@ -55,7 +57,7 @@ try {
     pend.set(i, m => { clearTimeout(t); r(m); }); ws.send(JSON.stringify({ id: i, method, params }));
   });
   const js = async expr => {
-    if (!aberto) { try { await espera(3000); if (!pid()) { log('o app fechou: abrindo de novo'); adb('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`); await espera(8000); } await conecta(); log('reconectou; o app mostra:', (await cdp('Runtime.evaluate', { expression: `JSON.stringify({ livroAberto: typeof L !== 'undefined' && L.aberto, url: location.href })`, returnByValue: true })).result?.result?.value); } catch (e) { return 'ERRO: não reconectou: ' + e.message; } }
+    if (!aberto) { try { await espera(3000); if (!emuladorVivo()) return 'ERRO: o emulador do GitHub caiu (não é o app)'; if (!pid()) { log('o app fechou: abrindo de novo'); adb('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`); await espera(8000); } await conecta(); log('reconectou; o app mostra:', (await cdp('Runtime.evaluate', { expression: `JSON.stringify({ livroAberto: typeof L !== 'undefined' && L.aberto, url: location.href })`, returnByValue: true })).result?.result?.value); } catch (e) { return 'ERRO: não reconectou: ' + e.message; } }
     const r = await cdp('Runtime.evaluate', { expression: `(async()=>{ ${expr} })()`, awaitPromise: true, returnByValue: true });
     if (r.result?.exceptionDetails) return 'ERRO: ' + (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text);
     return r.result?.result?.value;
