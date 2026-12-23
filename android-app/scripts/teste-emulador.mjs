@@ -32,7 +32,7 @@ try {
     const m = JSON.parse(ev.data);
     if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); }
     else if (m.method === 'Runtime.exceptionThrown') erros.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
-    else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') erros.push(m.params.args.map(a => a.value ?? a.description).join(' '));
+    else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') erros.push(m.params.args.map(a => a.value ?? (a.preview ? JSON.stringify(Object.fromEntries((a.preview.properties || []).map(p => [p.name, p.value]))) : a.description)).join(' ') + ' @ ' + (m.params.stackTrace?.callFrames?.[0] ? `${m.params.stackTrace.callFrames[0].url.split('/').pop()}:${m.params.stackTrace.callFrames[0].lineNumber + 1}` : '?'));
     else if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') erros.push(m.params.entry.text + ' ' + (m.params.entry.url || ''));
   };
   // cada comando tem prazo: se o app travar ou a página cair, o teste anota e segue (em vez de morrer calado)

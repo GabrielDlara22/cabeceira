@@ -9,7 +9,21 @@
   if (!C?.isNativePlatform?.()) return;
   document.documentElement.classList.add('app-android');
   if (typeof C.registerPlugin !== 'function') { console.error('Cabeceira: núcleo do Capacitor (vendor/capacitor.js) não carregou'); return; }
-  const N = C.registerPlugin('Cabeceira'), TTS = C.registerPlugin('TextToSpeech');
+  const N = C.registerPlugin('Cabeceira'), TTS = C.registerPlugin('TextToSpeech'), App = C.registerPlugin('App');
+
+  // botão "voltar" do Android: fecha o que estiver por cima; no livro, volta à estante; na estante, minimiza
+  App.addListener('backButton', () => {
+    const q = s => document.querySelector(s), visivel = s => { const e = q(s); return e && !e.hidden; };
+    const dlg = q('dialog[open]');
+    if (dlg) { const b = dlg.querySelector('button:not(.pri)') || dlg.querySelector('button'); if (b) b.click(); else dlg.close(); return; }
+    if (typeof L !== 'undefined' && L.aberto) {
+      if (visivel('#rapida')) return fechaRapida();
+      if (visivel('#menuSel') || visivel('#pop')) { escondeSel(); q('#pop').hidden = true; return; }
+      if (visivel('#painel')) return fechaPaineis();
+      fechaLivro(); return;
+    }
+    App.minimizeApp();
+  });
 
   const paraBase64 = blob => new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = erro; r.readAsDataURL(blob); });
 
