@@ -71,7 +71,7 @@ const DB = {
 };
 
 /* ---------------- preferências ---------------- */
-const PADRAO = { tema: 'papel', fonte: 'literata', tam: 20, entre: 1.55, margem: 2, alinha: 'justify', hif: true, paginas: 'auto', anim: 'folhear', somPag: false, peso: 400, recuo: true, capitular: true, bionico: false, quente: 0, escuro: 0, cabecalho: true, meta: 20, voz: '', vozVel: 1, ppm: 320, recorte: true, ordem: 'recente', regua: false, gestos: true, volume: true };
+const PADRAO = { tema: 'papel', fonte: 'literata', tam: 20, entre: 1.55, margem: 2, alinha: 'justify', hif: true, paginas: 'auto', anim: 'folhear', somPag: false, peso: 400, recuo: true, capitular: true, bionico: false, quente: 0, escuro: 0, cabecalho: true, meta: 20, voz: '', vozVel: 1, ppm: 320, recorte: true, ordem: 'recente', regua: false, gestos: true, volume: true, metaAno: 12 };
 const conf = Object.assign({}, PADRAO, JSON.parse(localStorage.getItem('cabeceira.conf') || '{}'));
 const salvaConf = () => localStorage.setItem('cabeceira.conf', JSON.stringify(conf));
 const FONTES = {
@@ -681,6 +681,8 @@ async function lerEPUB(buf, nome, prog) {
   const divididos = [];
   for (const c of caps) { const alvos = brutos.filter(b => b.alvo.startsWith(c.href + '#')); divididos.push(...(c.chars > 15000 && alvos.length >= 2 && divideNoSumario(c, alvos) || [c])); }
   caps.splice(0, caps.length, ...divididos.flatMap(c => c.chars > 40000 && divideNosTitulos(c) || [c]));
+  // capítulo que continua enorme (A Relíquia, Memorial de Aires): partes de ~45 mil letras, para abrir rápido no celular
+  caps.splice(0, caps.length, ...caps.flatMap(c => { const p = c.chars > 70000 && divideEmPartes(c); if (!p) return [c]; p.forEach((x, k) => { if (k) x.cont = true; }); return p; }));
   for (const k of Object.keys(mapa)) delete mapa[k];
   caps.forEach((c, i) => { if (mapa[c.href] == null) mapa[c.href] = i; });
   const posDeAlvo = alvo => {
@@ -696,8 +698,19 @@ async function lerEPUB(buf, nome, prog) {
   for (let i = 0; i < caps.length; i++) {
     const e = toc.filter(x => x.cap === i).sort((a, b) => a.off - b.off || a.n - b.n)[0] || [...toc].reverse().find(x => x.cap < i);
     const t = document.createElement('template'); t.innerHTML = caps[i].html; const h = t.content.querySelector('h1,h2,h3') || t.content.querySelector('h4,h5,h6');
-    caps[i].t = (toc.find(x => x.cap === i && x.off < 80)?.t) || h?.textContent.replace(/\s+/g, ' ').trim().slice(0, 90) || e?.t || `Seção ${i + 1}`;
+    const noIni = toc.find(x => x.cap === i && x.off < 80)?.t;
+    // folha de rosto ("OS MAIAS", "EÇA DE QUEIROZ") antes do capítulo: vale o título com cara de capítulo ("I", "1888") logo depois
+    const r0 = document.createRange(); let hC = null, antes = 0;
+    for (const x of t.content.querySelectorAll('h1,h2,h3,h4,h5,h6')) { if (!CARA_CAP.test(x.textContent.replace(/\s+/g, ' ').trim())) continue; r0.setStart(t.content, 0); r0.setEndBefore(x); const n = r0.toString().replace(/\s+/g, ' ').trim().length; if (n > 1500) break; hC = x; antes = n; }
+    const nomeH = h?.textContent.replace(/\s+/g, ' ').trim().slice(0, 90);
+    if (hC && (!noIni || antes > 12) && h !== hC) caps[i].t = hC.textContent.replace(/\s+/g, ' ').trim();
+    else if (!noIni && !h && i && e) caps[i].cont = 'arq'; // sem título no começo: é o mesmo capítulo continuando (o Gutenberg corta arquivos no meio)
+    else caps[i].t = noIni || nomeH || e?.t || `Seção ${i + 1}`;
   }
+  // partes de um capítulo longo: "V (continuação)"
+  // pedaço curto que só continua o capítulo anterior: volta a fazer parte dele
+  for (let i = caps.length - 1; i > 0; i--) if (caps[i].cont === 'arq' && caps[i - 1].chars + caps[i].chars < 50000) { const a = caps[i - 1], b = caps[i]; a.html += b.html; a.chars += b.chars; caps.splice(i, 1); toc.forEach(x => { if (x.cap === i) { x.cap = i - 1; x.off += a.chars - b.chars; } else if (x.cap > i) x.cap--; }); }
+  for (let i = 1; i < caps.length; i++) if (caps[i].cont) { caps[i].t = caps[i - 1].t.replace(/ \(continuação\)$/, '') + ' (continuação)'; delete caps[i].cont; }
   for (const k of ctx.usadas) { const ext = k.split('.').pop().toLowerCase(); imgs[k] = new Blob([z[k]], { type: ext === 'svg' ? 'image/svg+xml' : ext === 'png' ? 'image/png' : ext === 'gif' ? 'image/gif' : ext === 'webp' ? 'image/webp' : 'image/jpeg' }); }
   let capa = null; if (capaHref && z[capaHref] && !capaGenerica) capa = await reduzImagem(new Blob([z[capaHref]], { type: /png$/i.test(capaHref) ? 'image/png' : /svg$/i.test(capaHref) ? 'image/svg+xml' : 'image/jpeg' }), 520);
   const amostra = caps.slice(0, 6).map(c => textoDeHtml(c.html)).join(' ');
@@ -707,15 +720,34 @@ async function lerEPUB(buf, nome, prog) {
 function divideNoSumario(c, alvos) {
   return divideEm(c, t => alvos.map(a => t.content.querySelector(`[data-id="${CSS.escape(a.alvo)}"]`)));
 }
+const CARA_CAP = /^(cap[ií]tulo|chapter|parte|livro|canto)?\s*([IVXLC]+|\d{1,3})\s*[.:—–-]?\s*$/i;
 /* Capítulo enorme sem sumário por dentro: corta nos títulos (h1–h6) que parecem de capítulo ("I", "XXV", "Capítulo 3", "O emplasto"…). */
 function divideNosTitulos(c) {
   return divideEm(c, t => {
     const hs = [...t.content.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter(h => { const s = h.textContent.replace(/\s+/g, ' ').trim(); return s && s.length < 90 && !/project gutenberg/i.test(s); });
-    if (hs.length < 3) return [];
+    // títulos com cara de capítulo ("I", "XIV", "Capítulo 3"): bastam um ou dois (arquivo com só dois capítulos dentro)
+    const cara = hs.filter(h => CARA_CAP.test(h.textContent.replace(/\s+/g, ' ').trim()));
+    if (hs.length < 3) return cara;
     // usa o nível de título mais comum (o dos capítulos), não os títulos de parte ou de livro
     const cont = {}; for (const h of hs) cont[h.localName] = (cont[h.localName] || 0) + 1;
     const nivel = Object.entries(cont).sort((a, b) => b[1] - a[1])[0][0];
     return hs.filter(h => h.localName === nivel);
+  });
+}
+/* Corta um capítulo enorme em partes parecidas, sempre entre parágrafos. */
+function divideEmPartes(c, alvo = 45000) {
+  const n = Math.ceil(c.chars / alvo), passo = c.chars / n;
+  return divideEm({ ...c, html: `<div>${c.html}</div>` }, t => {
+    // desce até o bloco que guarda quase todo o texto (pula capas de <div> e marcadores vazios)
+    let raiz = t.content.firstElementChild, big;
+    while ((big = [...raiz.children].find(e => e.textContent.length >= raiz.textContent.length * .9)) && big.children.length && !/^(p|h[1-6]|blockquote)$/.test(big.localName)) raiz = big;
+    const out = []; let acc = 0, prox = passo;
+    const antBr = no => { let a = no.previousSibling; while (a && a.nodeType === 3 && !a.data.trim()) a = a.previousSibling; return a?.localName === 'br'; };
+    for (const no of raiz.childNodes) {
+      if (acc >= prox && no.nodeType === 1 && out.length < n - 1 && (/^(p|div|h[1-6]|blockquote|section|hr)$/.test(no.localName) || (no.localName === 'br' && antBr(no)))) { out.push(no); prox += passo; }
+      acc += no.textContent.length;
+    }
+    return out;
   });
 }
 function divideEm(c, achaEls) {
@@ -723,7 +755,7 @@ function divideEm(c, achaEls) {
   const raiz = t.content.firstElementChild; if (!raiz) return null;
   const els = [...new Set(achaEls(t).filter(Boolean))];
   els.sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
-  if (els.length < 2) return null;
+  if (!els.length) return null;
   // corta com Range: cada parte vai do item do sumário até o próximo (os blocos que ficam no meio são clonados nas duas pontas)
   const vistos = new Set(), pontos = [null, ...els];
   const partes = pontos.map((p, j) => {

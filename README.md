@@ -21,7 +21,7 @@ A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta pa
 - Texto justificado com **hifenização em português**, como num livro impresso.
 
 ### Biblioteca grátis
-- **40 clássicos em português** prontos para ler: Machado de Assis, José de Alencar, Aluísio Azevedo, Júlia Lopes de Almeida, Eça de Queirós, Camões, Camilo, Garrett, Fernando Pessoa e outros.
+- **80 clássicos em português** prontos para ler: Machado de Assis, José de Alencar, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Gonçalves Dias, Eça de Queirós, Camões, Camilo, Garrett, Florbela Espanca, Sá-Carneiro, Raul Brandão e outros, além de Victor Hugo traduzido por Machado de Assis.
 - Busca por título ou autor, filtros (Brasil, Portugal, romance, contos, poesia, teatro), sinopse de cada livro e download com um toque.
 - Todos em domínio público, do [Projeto Gutenberg](https://www.gutenberg.org/). Os livros ficam na pasta [`acervo/`](acervo) e só são baixados quando você escolhe.
 

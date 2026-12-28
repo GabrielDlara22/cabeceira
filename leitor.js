@@ -299,7 +299,12 @@ function marcasTrilho() {
 let _salvaT;
 function salvaPos(agora = false) {
   clearTimeout(_salvaT);
-  const f = () => { if (!L.est) return; L.est.ultimo = Date.now(); L.est.modo = L.modo; return DB.put('estado', L.est).catch(() => { }); };
+  const f = () => {
+    if (!L.est) return; L.est.ultimo = Date.now(); L.est.modo = L.modo;
+    // chegou ao fim: guarda o dia (conta na meta do ano)
+    if (L.est.pct >= .99 && !L.est.fim) { L.est.fim = Date.now(); setTimeout(() => window.livroTerminado?.(), 600); }
+    return DB.put('estado', L.est).catch(() => { });
+  };
   if (agora) return f(); _salvaT = setTimeout(f, 500);
 }
 

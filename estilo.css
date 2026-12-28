@@ -328,6 +328,12 @@ body[data-tema=eink] #painel { animation: none; box-shadow: none; border-left: 2
 .fontes button { display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--linha); border-radius: 10px; padding: 9px 12px; background: var(--ui); font-size: 17px; text-align: left }
 .fontes button small { font-family: var(--ui-fonte); font-size: 11.5px; color: var(--tinta2) }
 .fontes button.on { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento) }
+.vz-lista button { gap: 10px }
+.vz-lista button small { margin-left: auto }
+.vz-apaga { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-size: 12px; color: var(--tinta2); flex: none }
+.vz-apaga:hover { background: var(--ui2); color: var(--acento) }
+.vz-expl { font-size: 13px; color: var(--tinta2); margin: 4px 0 10px }
+.selo-voz { display: inline-block; background: var(--acento); color: #fff; font-size: 9.5px; font-weight: 700; padding: 1px 6px; border-radius: 4px; letter-spacing: .05em; margin-left: 4px; vertical-align: 1px }
 .passo { display: flex; align-items: center; gap: 8px }
 .passo button { width: 42px; height: 38px; border-radius: 10px; border: 1px solid var(--linha); background: var(--ui); font-size: 15px; font-weight: 600; flex: none }
 .passo input[type=range] { flex: 1; accent-color: var(--acento) }
@@ -399,6 +405,40 @@ body[data-tema=eink] #painel { animation: none; box-shadow: none; border-left: 2
 .anel svg { width: 74px; height: 74px }
 .anel b { font-family: var(--serifa); font-size: 20px; font-weight: 600 }
 .anel span { display: block; font-size: 13px; color: var(--tinta2) }
+.estat-num { grid-template-columns: repeat(3, 1fr) }
+.estat-num b { font-size: 19px; white-space: nowrap }
+.lidos-ano .capa-gerada b { font-size: 9px; line-height: 1.15 }
+.lidos-ano .capa-gerada span { font-size: 6px }
+.meta-ano { margin: 8px 0 10px }
+.meta-ano-n { font-size: 14px; color: var(--tinta2); margin-bottom: 6px }
+.meta-ano-n b { font-family: var(--serifa); font-size: 28px; color: var(--tinta); margin-right: 2px }
+.meta-ano-barra { position: relative; height: 10px; border-radius: 99px; background: var(--ui2); overflow: visible }
+.meta-ano-barra i { display: block; height: 100%; border-radius: 99px; background: var(--acento); transition: width .6s }
+.meta-ano-barra u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--tinta2); opacity: .55; border-radius: 2px }
+.meta-ano small { display: block; margin-top: 6px; font-size: 12.5px; color: var(--tinta2) }
+.segm-mini button { flex: 1; min-width: 0 }
+.lidos-ano { display: flex; gap: 10px; overflow-x: auto; padding: 12px 2px 4px; scrollbar-width: thin }
+.lidos-ano > div { flex: 0 0 64px; text-align: center }
+.lidos-ano .capa3d { width: 64px }
+.lidos-ano small { font-size: 11px; color: var(--tinta2) }
+.calor-meses { display: grid; grid-template-columns: repeat(26, 1fr); gap: 3px; font-size: 10.5px; color: var(--tinta2); margin: 6px 0 3px; white-space: nowrap }
+.calor { display: grid; grid-template-rows: repeat(7, auto); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px }
+.calor i, .calor-leg i { display: block; aspect-ratio: 1; border-radius: 3px; background: var(--ui2) }
+.calor i.n1, .calor-leg i.n1 { background: color-mix(in srgb, var(--acento) 28%, var(--ui2)) }
+.calor i.n2, .calor-leg i.n2 { background: color-mix(in srgb, var(--acento) 52%, var(--ui2)) }
+.calor i.n3, .calor-leg i.n3 { background: color-mix(in srgb, var(--acento) 78%, var(--ui2)) }
+.calor i.n4, .calor-leg i.n4 { background: var(--acento) }
+.calor i.fut { opacity: .25 }
+.calor i.hj { outline: 1.5px solid var(--tinta); outline-offset: 1px }
+.calor-leg { display: flex; align-items: center; justify-content: flex-end; gap: 3px; font-size: 11px; color: var(--tinta2); margin-top: 6px }
+.calor-leg i { width: 11px }
+.top-livros { display: grid; gap: 7px; margin-top: 6px }
+.top-livros div { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 6px; column-gap: 10px; row-gap: 3px; font-size: 13px }
+.barras .linha-meta { position: absolute; flex: none; height: 0; width: auto; left: 0; right: 0; z-index: 1 }
+.top-livros span { grid-column: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.top-livros b { font-weight: 600; font-size: 12.5px; color: var(--tinta2); grid-row: 1; grid-column: 2 }
+.top-livros i { grid-column: 1 / -1; grid-row: 2; height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--acento) 70%, var(--ui2)) }
+@media (max-width: 480px) { .estat-num { grid-template-columns: 1fr 1fr } }
 
 /* mini player de voz */
 .mini { position: absolute; z-index: 25; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 6px; border-radius: 999px; background: var(--ui); border: 1px solid var(--linha); box-shadow: 0 10px 30px var(--sombra); max-width: calc(100vw - 20px); transition: bottom .28s }

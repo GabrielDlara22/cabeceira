@@ -114,7 +114,7 @@ function montaAparencia(c) {
   $$('[data-conf=alinha]', c).forEach(i => i.checked = conf.alinha === 'justify');
   c.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.reset != null) { const t = conf.tema; Object.assign(conf, PADRAO, { tema: t, ordem: conf.ordem, meta: conf.meta, voz: conf.voz, vozVel: conf.vozVel }); return muda(); }
+    if (b.dataset.reset != null) { const t = conf.tema; Object.assign(conf, PADRAO, { tema: t, ordem: conf.ordem, meta: conf.meta, metaAno: conf.metaAno, voz: conf.voz, vozVel: conf.vozVel }); return muda(); }
     if (b.dataset.passo) { conf.tam = Math.max(12, Math.min(36, conf.tam + +b.dataset.passo)); return muda(); }
     if (b.dataset.conf) { const v = b.dataset.val; conf[b.dataset.conf] = isNaN(+v) || v === '' ? v : +v; muda(); }
   };
@@ -268,12 +268,73 @@ function frasesDoCap() {
   }
   return out;
 }
-function vozes() { const v = speechSynthesis.getVoices(), lang = (L.livro?.lang || 'pt').slice(0, 2); const da = v.filter(x => x.lang.toLowerCase().startsWith(lang)); const pont = x => (/natural|neural|online|premium|enhanced/i.test(x.name) ? 4 : 0) + (/google/i.test(x.name) ? 2 : 0) + (/br/i.test(x.lang) ? 1 : 0); return da.sort((a, b) => pont(b) - pont(a)); }
+/* voz natural: modelos Piper que rodam no próprio aparelho (voz-natural.js, num Worker) */
+const VN = {
+  vozes: [
+    { id: 'pt_BR-faber-medium', n: 'Faber', d: 'Brasil' },
+    { id: 'pt_BR-cadu-medium', n: 'Cadu', d: 'Brasil' },
+    { id: 'pt_BR-jeff-medium', n: 'Jeff', d: 'Brasil' },
+    { id: 'pt_BR-edresson-medium', n: 'Edresson', d: 'Brasil' },
+    { id: 'pt_PT-tugão-medium', n: 'Tugão', d: 'Portugal' }
+  ],
+  w: null, n: 0, esperas: new Map(), ctx: null, src: null, seq: 0, fila: new Map(),
+  usando: () => (conf.voz || '').startsWith('piper:'),
+  id: () => conf.voz.slice(6),
+  nome: id => VN.vozes.find(v => v.id === (id || VN.id()))?.n || 'natural',
+  pede(m, prog) {
+    if (!VN.w) { VN.w = new Worker('voz-natural.js'); VN.w.onmessage = ({ data }) => { const e = VN.esperas.get(data.id); if (!e) return; if (data.prog) return e.prog?.(data.prog); VN.esperas.delete(data.id); data.erro ? e.erro(new Error(data.erro)) : e.ok(data); }; }
+    return new Promise((ok, erro) => { const id = ++VN.n; VN.esperas.set(id, { ok, erro, prog }); VN.w.postMessage({ ...m, id }); });
+  },
+  liga() { try { VN.ctx ||= new AudioContext(); if (VN.ctx.state !== 'running') VN.ctx.resume(); } catch { } }, // precisa ser no toque do usuário
+  audio(i) { // áudio da frase i: sintetiza uma vez e guarda (as próximas vão sendo preparadas antes)
+    const f = Voz.frases[i]; if (!f) return Promise.resolve(null);
+    const k = `${L.cap}|${i}|${conf.vozVel}|${conf.voz}`; if (VN.fila.has(k)) return VN.fila.get(k);
+    const p = VN.pede({ tipo: 'fala', voz: VN.id(), texto: textoCap(L.cap).slice(f.a, f.b), vel: conf.vozVel, gen: VN.seq });
+    p.then(() => p.ok = true, () => VN.fila.delete(k)); VN.fila.set(k, p);
+    if (VN.fila.size > 10) for (const kk of [...VN.fila.keys()].slice(0, VN.fila.size - 10)) VN.fila.delete(kk);
+    return p;
+  },
+  async toca(i) {
+    const meu = VN.seq, r = await VN.audio(i);
+    if (meu !== VN.seq) return false; if (!r) return true;
+    VN.liga(); const ctx = VN.ctx, b = ctx.createBuffer(1, r.pcm.length, r.sr); b.copyToChannel(r.pcm, 0);
+    return new Promise(ok => { const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.onended = () => { if (VN.src === s) VN.src = null; ok(meu === VN.seq); }; VN.src = s; s.start(); });
+  },
+  para() { // interrompe: o que estava na fila e ainda não ficou pronto é descartado
+    VN.seq++; VN.w?.postMessage({ tipo: 'gen', gen: VN.seq });
+    for (const [k, p] of VN.fila) if (!p.ok) VN.fila.delete(k);
+    const s = VN.src; VN.src = null; try { s?.stop(); } catch { }
+  },
+  tem: id => VN.pede({ tipo: 'tem', voz: id }),
+  async baixa(id) {
+    const t = await VN.tem(id); if (t.ok) return true;
+    const mb = Math.round(63 + (t.motorOk ? 0 : 29));
+    const sim = await dialogo({ titulo: `Baixar a voz natural ${VN.nome(id)}?`, html: `<p>É uma voz feita por inteligência artificial que roda <b>dentro do seu aparelho</b>: soa bem mais humana e funciona sem internet depois de baixada.</p><p>Tamanho: uns <b>${mb} MB</b>, só uma vez. Se estiver no plano de dados, melhor baixar no Wi-Fi.</p>`, botoes: [{ t: 'Agora não', v: false }, { t: 'Baixar', v: true, pri: true }] });
+    if (!sim) return false;
+    prep('Baixando a voz natural…', 'Começando…', 0);
+    try {
+      await VN.pede({ tipo: 'prepara', voz: id }, p => prep('Baixando a voz natural…', `${(p.feito / 1048576).toFixed(0)} de ${(p.total / 1048576).toFixed(0)} MB`, p.total ? p.feito / p.total : null));
+      prep(false); toast(`Voz ${VN.nome(id)} pronta. Funciona sem internet 🎧`, 4000); return true;
+    } catch (e) { prep(false); toast('Não consegui baixar a voz: ' + e.message, 5000); return false; }
+  }
+};
+window.VN = VN;
+function calaVoz() { try { speechSynthesis.cancel(); } catch { } VN.para(); }
+async function escolheVoz(v) {
+  if (v.startsWith('piper:')) { VN.liga(); if (!await VN.baixa(v.slice(6))) return; }
+  conf.voz = v; salvaConf(); if (Voz.ativo) { calaVoz(); atualizaVozUI(); if (!Voz.pausado) falaFrase(); }
+}
+function vozes() { if (!('speechSynthesis' in window)) return []; const v = speechSynthesis.getVoices(), lang = (L.livro?.lang || 'pt').slice(0, 2); const da = v.filter(x => x.lang.toLowerCase().startsWith(lang)); const pont = x => (/natural|neural|online|premium|enhanced/i.test(x.name) ? 4 : 0) + (/google/i.test(x.name) ? 2 : 0) + (/br/i.test(x.lang) ? 1 : 0); return da.sort((a, b) => pont(b) - pont(a)); }
 async function iniciaVoz(off) {
-  if (!('speechSynthesis' in window)) { toast('Seu navegador não tem leitura em voz alta'); return; }
   if (L.modo !== 'livro') { toast('A leitura em voz alta funciona no modo livro'); return; }
-  if (!speechSynthesis.getVoices().length) await new Promise(r => { speechSynthesis.onvoiceschanged = r; setTimeout(r, 1200); });
-  if (!vozes().length) { toast('Não achei uma voz no idioma do livro neste aparelho'); }
+  if (VN.usando()) { VN.liga(); if (!(await VN.tem(VN.id()).catch(() => ({}))).ok && !await VN.baixa(VN.id())) { conf.voz = ''; salvaConf(); } }
+  if (!VN.usando()) {
+    if (!('speechSynthesis' in window)) { toast('Seu navegador não tem leitura em voz alta'); return; }
+    if (!speechSynthesis.getVoices().length) await new Promise(r => { speechSynthesis.onvoiceschanged = r; setTimeout(r, 1200); });
+    if (!vozes().length) { toast('Não achei uma voz no idioma do livro neste aparelho'); }
+  }
+  calaVoz();
+  if (!VN.usando() && !localStorage.getItem('cabeceira.dicaVoz')) { localStorage.setItem('cabeceira.dicaVoz', '1'); setTimeout(() => toast('Dica: toque no nome da voz para conhecer as novas vozes naturais 🎧', 6000), 1500); }
   Voz.ativo = true; Voz.pausado = false; Voz.frases = frasesDoCap();
   const ini = off ?? offInicioPag(); Voz.i = Math.max(0, Voz.frases.findIndex(f => f.b > ini));
   $('#voz').hidden = false; atualizaVozUI(); falaFrase();
@@ -281,14 +342,21 @@ async function iniciaVoz(off) {
 function falaFrase() {
   if (!Voz.ativo || Voz.pausado) return;
   const f = Voz.frases[Voz.i]; if (!f) return proximoCapVoz();
-  speechSynthesis.cancel();
+  const segue = () => { try { CSS.highlights.set('voz', new Highlight(rangeDe(f.a, f.b))); } catch { } const col = colDoOff(f.a); if (col >= L.pag + L.n || col < L.pag) { L.pag = Math.floor(col / L.n) * L.n; anima(col > L.pag ? 1 : -1, () => posiciona()).then(() => { registraLeitura(); salvaPos(); }); } };
+  if (VN.usando()) { // voz natural: toca esta frase e já vai preparando as próximas
+    if (VN.src) VN.para();
+    const meu = VN.seq, i = Voz.i; Voz.u = null; segue();
+    VN.toca(i).then(ok => { if (!ok || meu !== VN.seq || !Voz.ativo || Voz.pausado || Voz.i !== i) return; Voz.i++; if (Sono.acabou()) { pararVoz(); Sono.dorme(); return; } falaFrase(); })
+      .catch(e => { if (/cancelado/.test(e.message) || meu !== VN.seq) return; toast('A voz natural falhou, usando a voz do aparelho', 4000); console.warn(e); conf.voz = ''; salvaConf(); atualizaVozUI(); falaFrase(); });
+    for (let k = 1; k <= 3; k++) VN.audio(i + k).catch(() => { });
+    return;
+  }
+  try { speechSynthesis.cancel(); } catch { }
   const u = new SpeechSynthesisUtterance(textoCap(L.cap).slice(f.a, f.b)), vs = vozes();
   u.voice = vs.find(v => v.name === conf.voz) || vs[0] || null; u.lang = u.voice?.lang || L.livro.lang || 'pt-BR'; u.rate = conf.vozVel;
   u.onend = () => { if (Voz.u === u && Voz.ativo && !Voz.pausado) { Voz.i++; if (Sono.acabou()) { pararVoz(); Sono.dorme(); return; } falaFrase(); } };
   u.onerror = e => { if (Voz.u === u && !/interrupted|canceled/.test(e.error)) { Voz.i++; setTimeout(falaFrase, 50); } };
-  Voz.u = u;
-  try { CSS.highlights.set('voz', new Highlight(rangeDe(f.a, f.b))); } catch { }
-  const col = colDoOff(f.a); if (col >= L.pag + L.n || col < L.pag) { L.pag = Math.floor(col / L.n) * L.n; anima(col > L.pag ? 1 : -1, () => posiciona()).then(() => { registraLeitura(); salvaPos(); }); }
+  Voz.u = u; segue();
   speechSynthesis.speak(u);
 }
 async function proximoCapVoz() {
@@ -297,14 +365,24 @@ async function proximoCapVoz() {
   await anima(1, async () => { await carregaCap(L.cap + 1); L.pag = 0; posiciona(); });
   Voz.frases = frasesDoCap(); Voz.i = 0; salvaPos(); atualizaVozUI(); falaFrase();
 }
-function pararVoz() { if (!Voz.ativo) return; Voz.ativo = false; Voz.u = null; speechSynthesis.cancel(); try { CSS.highlights.delete('voz'); } catch { } $('#voz').hidden = true; }
-function atualizaVozUI() { const v = vozes().find(x => x.name === conf.voz) || vozes()[0]; $('#vzInfo').textContent = `${v ? v.name.replace(/Microsoft |Google |\(.*?\)|Online|Natural/g, '').trim() : 'voz do sistema'} · ${L.cont.caps[L.cap].t || ''}`; $('#vzVel').textContent = conf.vozVel.toFixed(1).replace('.', ',') + '×'; $('#vzPlay use').setAttribute('href', Voz.pausado ? '#i-play' : '#i-pausa'); }
-$('#vzPlay').onclick = () => { Voz.pausado = !Voz.pausado; if (Voz.pausado) speechSynthesis.cancel(); else falaFrase(); atualizaVozUI(); };
+function pararVoz() { if (!Voz.ativo) return; Voz.ativo = false; Voz.u = null; calaVoz(); try { CSS.highlights.delete('voz'); } catch { } $('#voz').hidden = true; }
+function atualizaVozUI() { const v = vozes().find(x => x.name === conf.voz) || vozes()[0]; $('#vzInfo').textContent = `${VN.usando() ? VN.nome() + ' (natural)' : v ? v.name.replace(/Microsoft |Google |\(.*?\)|Online|Natural/g, '').trim() : 'voz do sistema'} · ${L.cont.caps[L.cap].t || ''}`; $('#vzVel').textContent = conf.vozVel.toFixed(1).replace('.', ',') + '×'; $('#vzPlay use').setAttribute('href', Voz.pausado ? '#i-play' : '#i-pausa'); }
+$('#vzPlay').onclick = () => { Voz.pausado = !Voz.pausado; if (VN.usando()) VN.liga(); if (Voz.pausado) calaVoz(); else falaFrase(); atualizaVozUI(); };
 $('#vzPara').onclick = pararVoz;
 $('#vzMenos').onclick = () => { conf.vozVel = Math.max(.5, +(conf.vozVel - .1).toFixed(1)); salvaConf(); atualizaVozUI(); if (!Voz.pausado) falaFrase(); };
 $('#vzMais').onclick = () => { conf.vozVel = Math.min(3, +(conf.vozVel + .1).toFixed(1)); salvaConf(); atualizaVozUI(); if (!Voz.pausado) falaFrase(); };
-$('.vz-info').onclick = async () => { const vs = vozes(); if (vs.length < 2) return; const v = await dialogo({ titulo: 'Escolha a voz', html: `<div class="fontes">${vs.slice(0, 14).map(x => `<button data-v="${esc(x.name)}" class="${x.name === conf.voz ? 'on' : ''}">${esc(x.name)}<small>${esc(x.lang)}</small></button>`).join('')}</div>`, botoes: [{ t: 'Fechar', v: false }] }); };
-$('#dlg').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { conf.voz = b.dataset.v; salvaConf(); $('#dlg').close(); atualizaVozUI(); if (Voz.ativo && !Voz.pausado) falaFrase(); } });
+async function escolhaDeVoz() {
+  const vs = vozes(), tem = await Promise.all(VN.vozes.map(v => VN.tem(v.id).then(r => r.ok, () => false)));
+  const nat = VN.vozes.map((v, k) => `<button data-v="piper:${v.id}" class="${conf.voz === 'piper:' + v.id ? 'on' : ''}">${v.n}<small>${v.d} · ${tem[k] ? 'baixada' : 'baixar ~63 MB'}</small>${tem[k] ? `<span class="vz-apaga" data-apaga="${v.id}" title="Apagar do aparelho" role="button" aria-label="Apagar a voz ${v.n}">✕</span>` : ''}</button>`).join('');
+  const sis = vs.slice(0, 14).map(x => `<button data-v="${esc(x.name)}" class="${x.name === conf.voz ? 'on' : ''}">${esc(x.name)}<small>${esc(x.lang)}</small></button>`).join('');
+  await dialogo({ titulo: 'Escolha a voz', html: `<div class="rot">Vozes naturais <span class="selo-voz">NOVO</span></div><p class="vz-expl">Feitas por inteligência artificial e rodando dentro do aparelho: soam bem mais humanas e funcionam sem internet. Baixa uma vez.</p><div class="fontes vz-lista">${nat}</div>${sis ? `<div class="rot" style="margin-top:16px">Vozes do aparelho</div><div class="fontes vz-lista">${sis}</div>` : ''}`, botoes: [{ t: 'Fechar', v: false }] });
+}
+$('.vz-info').onclick = escolhaDeVoz;
+$('#dlg').addEventListener('click', async e => {
+  const a = e.target.closest('[data-apaga]');
+  if (a) { e.stopPropagation(); const id = a.dataset.apaga; $('#dlg').close(); if (conf.voz === 'piper:' + id) { if (Voz.ativo) calaVoz(); conf.voz = ''; salvaConf(); } await VN.pede({ tipo: 'apaga', voz: id }); toast(`Voz ${VN.nome(id)} apagada do aparelho`); if (Voz.ativo) { atualizaVozUI(); if (!Voz.pausado) falaFrase(); } return; }
+  const b = e.target.closest('[data-v]'); if (b) { $('#dlg').close(); await escolheVoz(b.dataset.v); if (Voz.ativo) atualizaVozUI(); }
+});
 
 /* ---------------- temporizador para dormir ---------------- */
 const Sono = {
@@ -522,25 +600,67 @@ async function citacaoImagem(txt, e = 0) {
 $('#dlg').addEventListener('click', e => { const b = e.target.closest('[data-est]'); if (!b) return; const d = $('#dlg'); d._troca = +b.dataset.est; d.close(); });
 
 /* ---------------- estatísticas ---------------- */
+const fimDe = e => e.fim || (e.pct >= .99 ? e.ultimo || 0 : 0);
 async function estatisticas() {
   const dias = Object.fromEntries((await DB.todos('dias')).map(d => [d.dia, d])), estados = await DB.todos('estado'), livros = await DB.todos('livros');
-  const min = d => Math.round((dias[d]?.seg || 0) / 60), H = hoje(), metaMin = conf.meta;
-  let seq = 0; for (let k = 0; ; k++) { const d = new Date(); d.setDate(d.getDate() - k); const m = min(hoje(d)); if (m >= Math.min(5, metaMin)) seq++; else if (k > 0) break; if (k > 3650) break; }
+  const porId = Object.fromEntries(livros.map(l => [l.id, l]));
+  const min = d => Math.round((dias[d]?.seg || 0) / 60), H = hoje(), metaMin = conf.meta, ano = new Date().getFullYear();
+  const lido = d => min(d) >= Math.min(5, metaMin);
+  let seq = 0; for (let k = 0; k < 3650; k++) { const d = new Date(); d.setDate(d.getDate() - k); if (lido(hoje(d))) seq++; else if (k > 0) break; }
+  // maior sequência de todos os tempos
+  let rec = 0, cur = 0, ant = null;
+  for (const d of Object.keys(dias).filter(lido).sort()) { const t = new Date(d + 'T12:00'); cur = ant && t - ant < 1.5 * 864e5 ? cur + 1 : 1; rec = Math.max(rec, cur); ant = t; }
   const ult14 = Array.from({ length: 14 }, (_, k) => { const d = new Date(); d.setDate(d.getDate() - 13 + k); return { d, m: min(hoje(d)) }; });
   const mx = Math.max(metaMin, ...ult14.map(x => x.m), 1);
   const mesMin = Object.entries(dias).filter(([d]) => d.slice(0, 7) === H.slice(0, 7)).reduce((s, [, v]) => s + v.seg / 60, 0);
-  const terminados = estados.filter(e => e.pct >= .99).length, totalSeg = estados.reduce((s, e) => s + (e.segundos || 0), 0);
+  const doAnoDias = Object.values(dias).filter(d => d.dia.startsWith(ano + '-'));
+  const pagsAno = doAnoDias.reduce((s, d) => s + (d.pags || 0), 0), minAno = doAnoDias.reduce((s, d) => s + d.seg / 60, 0);
+  const terminados = estados.filter(e => e.pct >= .99), doAno = terminados.filter(e => new Date(fimDe(e)).getFullYear() === ano).sort((a, b) => fimDe(a) - fimDe(b));
+  const totalSeg = estados.reduce((s, e) => s + (e.segundos || 0), 0);
   const vel = +localStorage.getItem('cabeceira.vel') || 0, ppm = vel ? Math.round(vel / 5.9) : 0;
   const hojeM = min(H), frac = Math.min(1, hojeM / metaMin), R_ = 30, C = 2 * Math.PI * R_;
   const ativos7 = ult14.slice(7).filter(x => x.m > 0), media = ativos7.length ? ativos7.reduce((s, x) => s + x.m, 0) / 7 : 0;
+  // meta do ano
+  const metaAno = conf.metaAno || 12, fracAno = Math.min(1, doAno.length / metaAno);
+  const diaDoAno = (Date.now() - new Date(ano, 0, 1)) / 864e5, esperado = metaAno * diaDoAno / 365, faltamDias = Math.max(1, Math.ceil(365 - diaDoAno));
+  const ritmo = doAno.length >= metaAno ? 'Meta do ano cumprida! 🎉' : doAno.length >= Math.floor(esperado) ? 'Você está no ritmo 👏' : `Faltam ${plural(metaAno - doAno.length, 'livro')} em ${plural(faltamDias, 'dia')}`;
+  // mapa de calor: últimas 26 semanas, uma coluna por semana
+  const SEM = 26, ini = new Date(); ini.setHours(12, 0, 0, 0); ini.setDate(ini.getDate() - ini.getDay() - (SEM - 1) * 7);
+  const nivel = m => !m ? 0 : m < metaMin / 2 ? 1 : m < metaMin ? 2 : m < metaMin * 2 ? 3 : 4;
+  const meses = []; let calor = '';
+  for (let k = 0; k < SEM * 7; k++) {
+    const d = new Date(ini); d.setDate(ini.getDate() + k); const futuro = d > new Date();
+    if (k % 7 === 0 && (d.getDate() <= 7 || k === 0)) meses.push(`<span style="grid-column:${k / 7 + 1}">${d.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}</span>`);
+    const m = futuro ? 0 : min(hoje(d));
+    calor += `<i class="n${nivel(m)}${futuro ? ' fut' : ''}${hoje(d) === H ? ' hj' : ''}" title="${d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })}: ${m} min"></i>`;
+  }
+  const top = estados.filter(e => e.segundos > 60 && porId[e.id]).sort((a, b) => b.segundos - a.segundos).slice(0, 5);
   let prev = '';
   if (L.aberto && L.livro.chars && L.modo === 'livro') { const faltaMin = L.livro.chars * (1 - L.est.pct) / (L.est.vel || vel || 1000), porDia = Math.max(media, metaMin), dd = Math.ceil(faltaMin / porDia), quando_ = new Date(Date.now() + dd * 864e5); prev = `<p style="margin-top:14px">No seu ritmo (${Math.round(porDia)} min por dia), você termina <b>${esc(L.livro.titulo)}</b> em <b>${dd <= 1 ? '1 dia' : dd + ' dias'}</b>, por volta de ${quando_.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}. Faltam uns ${fmtMin(faltaMin)} de leitura.</p>`; }
+  const num = (v, t) => `<div><b>${v}</b><span>${t}</span></div>`;
   const html = `<div class="anel"><svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="${R_}" fill="none" stroke="var(--linha)" stroke-width="7"/><circle cx="37" cy="37" r="${R_}" fill="none" stroke="var(--acento)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - frac)}" transform="rotate(-90 37 37)"/><text x="37" y="42" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">${Math.round(frac * 100)}%</text></svg><div><b>${hojeM} de ${metaMin} min hoje</b><span>${frac >= 1 ? 'Meta do dia cumprida 🎉' : `Faltam ${metaMin - hojeM} min para a meta`}</span></div></div>
-  <div class="estat-num"><div><b>${seq}</b><span>${seq === 1 ? 'dia seguido lendo' : 'dias seguidos lendo'}</span></div><div><b>${fmtMin(mesMin || 0).replace(' min', 'min')}</b><span>lidos este mês</span></div><div><b>${terminados}</b><span>${terminados === 1 ? 'livro terminado' : 'livros terminados'}</span></div><div><b>${ppm || '—'}</b><span>palavras por minuto</span></div></div>
-  <div class="rot">Últimos 14 dias</div><div class="barras" style="position:relative"><div class="linha-meta" style="bottom:${metaMin / mx * 100}%"></div>${ult14.map(x => `<div class="${x.m >= metaMin ? 'meta' : ''}" title="${x.d.toLocaleDateString('pt-BR')}: ${x.m} min"><i style="height:${x.m / mx * 100}%"></i><small>${'DSTQQSS'[x.d.getDay()]}</small></div>`).join('')}</div>
-  <div class="rot" style="margin-top:30px">Meta diária</div><div class="segm">${[10, 15, 20, 30, 45, 60].map(m => `<button data-meta="${m}" class="${m === metaMin ? 'on' : ''}" type="button">${m} min</button>`).join('')}</div>
-  ${prev}<p style="font-size:12.5px;margin-top:12px">Contamos o tempo só enquanto você está virando páginas. Tudo fica guardado só neste aparelho. Total desde o começo: ${fmtMin(totalSeg / 60)} em ${plural(livros.length, 'livro')}.</p>`;
+  <div class="estat-num">${num(seq, seq === 1 ? 'dia seguido lendo' : 'dias seguidos lendo')}${num(rec, 'recorde de dias seguidos')}${num(fmtMin(mesMin || 0).replace(' min', 'min'), 'lidos este mês')}${num(fmtMin(minAno || 0).replace(' min', 'min'), `lidos em ${ano}`)}${num(pagsAno.toLocaleString('pt-BR'), `páginas viradas em ${ano}`)}${num(ppm || '—', 'palavras por minuto')}</div>
+  <div class="rot">Meta de livros em ${ano}</div>
+  <div class="meta-ano"><div class="meta-ano-n"><b>${doAno.length}</b> de ${metaAno} livros</div><div class="meta-ano-barra"><i style="width:${fracAno * 100}%"></i><u style="left:${Math.min(100, esperado / metaAno * 100)}%" title="onde você deveria estar hoje"></u></div><small>${ritmo}</small></div>
+  <div class="segm segm-mini">${[6, 12, 24, 36, 52].map(m => `<button data-meta-ano="${m}" class="${m === metaAno ? 'on' : ''}" type="button">${m}</button>`).join('')}</div>
+  ${doAno.length ? `<div class="lidos-ano">${doAno.map(e => { const l = porId[e.id]; return l ? `<div title="${esc(l.titulo)}">${capaHTML(l)}<small>${new Date(fimDe(e)).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })}</small></div>` : ''; }).join('')}</div>` : ''}
+  <div class="rot" style="margin-top:22px">Últimos 14 dias</div><div class="barras" style="position:relative"><div class="linha-meta" style="bottom:${metaMin / mx * 100}%"></div>${ult14.map(x => `<div class="${x.m >= metaMin ? 'meta' : ''}" title="${x.d.toLocaleDateString('pt-BR')}: ${x.m} min"><i style="height:${x.m / mx * 100}%"></i><small>${'DSTQQSS'[x.d.getDay()]}</small></div>`).join('')}</div>
+  <div class="rot" style="margin-top:32px">Últimos 6 meses</div>
+  <div class="calor-meses">${meses.join('')}</div><div class="calor">${calor}</div>
+  <div class="calor-leg">menos <i class="n0"></i><i class="n1"></i><i class="n2"></i><i class="n3"></i><i class="n4"></i> mais</div>
+  ${top.length ? `<div class="rot" style="margin-top:20px">Onde foi o seu tempo</div><div class="top-livros">${top.map(e => `<div><span>${esc(porId[e.id].titulo)}</span><i style="width:${e.segundos / top[0].segundos * 100}%"></i><b>${fmtMin(e.segundos / 60)}</b></div>`).join('')}</div>` : ''}
+  <div class="rot" style="margin-top:22px">Meta diária</div><div class="segm">${[10, 15, 20, 30, 45, 60].map(m => `<button data-meta="${m}" class="${m === metaMin ? 'on' : ''}" type="button">${m} min</button>`).join('')}</div>
+  ${prev}<p style="font-size:12.5px;margin-top:12px">Contamos o tempo só enquanto você está virando páginas. Tudo fica guardado só neste aparelho. Total desde o começo: ${fmtMin(totalSeg / 60)} em ${plural(livros.length, 'livro')}, ${plural(terminados.length, 'terminado')}.</p>`;
   const d = $('#dlg'); d.innerHTML = `<h3>Seu hábito de leitura</h3>${html}<div class="dlg-acoes"><button class="btn pri" data-fecha type="button">Fechar</button></div>`;
-  d.onclick = e => { const m = e.target.closest('[data-meta]'); if (m) { conf.meta = +m.dataset.meta; salvaConf(); estatisticas(); } if (e.target.closest('[data-fecha]')) d.close(); };
+  d.onclick = e => {
+    const m = e.target.closest('[data-meta]'); if (m) { conf.meta = +m.dataset.meta; salvaConf(); estatisticas(); }
+    const a = e.target.closest('[data-meta-ano]'); if (a) { conf.metaAno = +a.dataset.metaAno; salvaConf(); estatisticas(); }
+    if (e.target.closest('[data-fecha]')) d.close();
+  };
   d.onclose = null; if (!d.open) d.showModal();
 }
+/* chamado quando um livro chega ao fim */
+window.livroTerminado = async () => {
+  const ano = new Date().getFullYear(), n = (await DB.todos('estado')).filter(e => e.pct >= .99 && new Date(fimDe(e)).getFullYear() === ano).length;
+  toast(`Livro terminado! 🎉 ${n} de ${conf.metaAno || 12} na sua meta de ${ano}`, 5000);
+};
