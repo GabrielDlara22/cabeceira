@@ -1,0 +1,69 @@
+{
+  "name": "cabeceira",
+  "productName": "Cabeceira",
+  "version": "1.6.0",
+  "description": "Leia PDF, EPUB, Kindle e Word como se fosse um livro de verdade",
+  "author": "GabrielDlara22",
+  "license": "MIT",
+  "private": true,
+  "main": "principal.js",
+  "homepage": "https://gabrieldlara22.github.io/cabeceira/",
+  "repository": { "type": "git", "url": "https://github.com/GabrielDlara22/cabeceira.git" },
+  "scripts": {
+    "monta": "node scripts/monta-www.mjs",
+    "abre": "npm run monta && electron .",
+    "teste": "node scripts/teste.mjs",
+    "exe": "npm run monta && electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "@fontsource-variable/eb-garamond": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/literata": "^5.3.1",
+    "@fontsource-variable/merriweather": "^5.3.1",
+    "@fontsource-variable/source-serif-4": "^5.3.2",
+    "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@fontsource/opendyslexic": "^5.3.1",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/por": "^1.0.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "fflate": "^0.8.2",
+    "lamejs": "1.2.1",
+    "mammoth": "^1.13.1",
+    "pdfjs-dist": "3.11.174",
+    "playwright-core": "^1.50.0",
+    "tesseract.js": "5.1.1",
+    "tesseract.js-core": "5.1.1"
+  },
+  "build": {
+    "appId": "io.github.gabrieldlara22.cabeceira",
+    "productName": "Cabeceira",
+    "copyright": "GabrielDlara22 · licença MIT",
+    "directories": { "output": "saida", "buildResources": "recursos" },
+    "files": ["principal.js", "ponte.js", "www/**/*", "package.json"],
+    "electronLanguages": ["pt-BR", "en-US"],
+    "publish": { "provider": "github", "owner": "GabrielDlara22", "repo": "cabeceira" },
+    "win": {
+      "icon": "../icone-512.png",
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "artifactName": "Cabeceira-Instalador.${ext}",
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "include": "recursos/instalador.nsh",
+      "installerLanguages": ["pt_BR"],
+      "language": "1046"
+    },
+    "portable": { "artifactName": "Cabeceira-Portatil.${ext}" }
+  }
+}

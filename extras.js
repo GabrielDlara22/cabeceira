@@ -229,7 +229,7 @@ async function abreDicionario(palavra, rect, aba = 'dic') {
       const pl = palavra.toLowerCase(), sing = lang !== 'pt' || pl.includes(' ') ? [] : [ // plural e feminino → a forma do dicionário
         [/ões$/, 'ão'], [/ães$/, 'ão'], [/ais$/, 'al'], [/éis$/, 'el'], [/óis$/, 'ol'], [/is$/, 'il'], [/ns$/, 'm'], [/(r|z|s)es$/, '$1'], [/s$/, ''], [/as$/, 'o'], [/a$/, 'o']
       ].filter(([re]) => re.test(pl)).map(([re, s]) => pl.replace(re, s)).filter(x => x.length > 2);
-      for (const v of [...new Set([pl, palavra, palavra[0].toUpperCase() + palavra.slice(1).toLowerCase(), ...sing])]) { r = await wikcionario(v, lang); if (r?.length) break; }
+      for (const v of [...new Set([pl, palavra, palavra[0].toUpperCase() + palavra.slice(1).toLowerCase(), ...sing])]) { try { r = await wikcionario(v, lang); } catch { break; } if (r?.length) break; } // Wikcionário fora do ar ou recusando: tenta o outro dicionário
       if (!r?.length && lang === 'pt') r = await dicAberto(palavra.toLowerCase());
       // "velhas" = "feminino plural de velho": mostra também o significado de "velho"
       const FORMA = /\b(plural|feminino|masculino|singular|pessoa|particípio|gerúndio|infinitivo|indicativo|subjuntivo|imperativo|diminutivo|aumentativo|superlativo)\b/i;

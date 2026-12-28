@@ -4,6 +4,8 @@
 
 👉 **[Abrir a Cabeceira](https://gabrieldlara22.github.io/cabeceira/)**
 
+💻 **[Baixar o programa para Windows](https://github.com/GabrielDlara22/cabeceira/releases/latest/download/Cabeceira-Instalador.exe)** · [versão portátil](https://github.com/GabrielDlara22/cabeceira/releases/latest/download/Cabeceira-Portatil.exe)
+
 📱 **[Baixar o app para Android (APK)](https://github.com/GabrielDlara22/cabeceira/releases/latest/download/cabeceira.apk)**
 
 ![Página inicial](docs/inicio.jpg)
@@ -99,6 +101,25 @@ O app tem tudo o que o site tem, e mais:
 3. Pronto: a Cabeceira aparece junto com os seus apps.
 
 O APK é compilado pelo próprio GitHub a partir deste código ([veja o processo](.github/workflows/android.yml)). Um teste automático num emulador Android pode ser rodado à mão na aba Actions. O projeto do app fica em [`android-app/`](android-app) e usa o [Capacitor](https://capacitorjs.com/).
+
+## Programa para Windows
+
+Tem tudo o que o site tem, e mais:
+
+- **Funciona sem internet desde a primeira vez**: as bibliotecas, as letras, os 80 clássicos e o leitor de PDF escaneado (OCR) já vêm dentro. Só o dicionário, a Wikipédia e a voz natural (baixada uma vez) usam a internet.
+- **"Abrir com Cabeceira"** no botão direito de PDF, EPUB, MOBI, AZW3, FB2, DOCX, TXT e CBZ, sem tomar o lugar do programa que você já usa. O arquivo de backup (`.cabeceira`) abre com dois cliques.
+- **Teclas de mídia** do teclado e do fone controlam a leitura em voz alta.
+- **Lembrete diário**: com ele ligado, a Cabeceira fica perto do relógio e abre escondida junto com o Windows. Desligar o lembrete desfaz isso.
+- **Atualiza sozinha**: procura versões novas no GitHub, baixa e avisa quando dá para reiniciar (a portátil só avisa).
+- A janela lembra o tamanho e o lugar, e o livro volta na mesma página.
+
+**Como instalar:** baixe o [Cabeceira-Instalador.exe](https://github.com/GabrielDlara22/cabeceira/releases/latest/download/Cabeceira-Instalador.exe) e abra. Não precisa de senha de administrador. Se aparecer "O Windows protegeu o computador", é porque o programa não tem assinatura digital paga: clique em *Mais informações* e *Executar assim mesmo*.
+
+A [versão portátil](https://github.com/GabrielDlara22/cabeceira/releases/latest/download/Cabeceira-Portatil.exe) abre sem instalar e guarda os livros na pasta `Cabeceira-dados`, ao lado dela: dá para levar no pendrive.
+
+Os livros do programa ficam separados dos do navegador. Para levar os seus, use **Backup e outro aparelho** no site e abra o arquivo no programa.
+
+O projeto fica em [`pc-app/`](pc-app) e usa o [Electron](https://www.electronjs.org/). Para compilar: `cd pc-app`, `npm install` e `npm run exe`.
 
 ## Atalhos
 
