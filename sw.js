@@ -1,7 +1,7 @@
 // Cabeceira: funciona sem internet depois da primeira visita
-const VERSAO = 'cabeceira-v8';
+const VERSAO = 'cabeceira-v9';
 const APP = ['./', 'index.html', 'estilo.css', 'app.js', 'revisor.js', 'leitor.js', 'extras.js', 'mais.js', 'formatos.js', 'vendor/foliate/mobi.js', 'vendor/foliate/fb2.js', 'voz-natural.js', 'icone.svg', 'icone-192.png', 'icone-512.png', 'manifest.webmanifest', 'acervo/catalogo.json'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(VERSAO).then(c => c.addAll(APP)).then(() => self.skipWaiting())); });
+self.addEventListener('install', e => { e.waitUntil(caches.open(VERSAO).then(c => c.addAll(APP.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO && k !== 'cabeceira-cdn' && k !== 'cabeceira-voz-natural' && k !== 'cabeceira-dic').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
@@ -15,6 +15,6 @@ self.addEventListener('fetch', e => {
   }
   if (u.origin !== location.origin) return;
   if (/\/acervo\/[^/]+\.epub$/.test(u.pathname)) return; // livros da biblioteca grátis: vão para a estante, não para o cache
-  // o próprio app: rede primeiro (pega atualizações), cache se estiver sem internet
-  e.respondWith(fetch(e.request).then(r => { if (r.ok) { const cp = r.clone(); caches.open(VERSAO).then(c => c.put(e.request, cp)); } return r; }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
+  // o próprio app: rede primeiro (sempre confere com o servidor, para não misturar arquivo novo com velho), cache se estiver sem internet
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) { const cp = r.clone(); caches.open(VERSAO).then(c => c.put(e.request, cp)); } return r; }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
 });

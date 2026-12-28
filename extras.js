@@ -172,6 +172,7 @@ function montaMais(c) {
     <button data-m="rapida"><svg><use href="#i-raio"/></svg>Leitura rápida<small>Uma palavra por vez, no centro</small></button>
     <button data-m="regua" class="${conf.regua ? 'on' : ''}"><svg><use href="#i-regua"/></svg>Régua de leitura<small>Destaca só as linhas que você está lendo</small></button>
     <button data-m="dificeis" class="${conf.dificeis ? 'on' : ''}"><svg><use href="#i-dic"/></svg>Palavras difíceis<small>Sublinha as pouco comuns; um toque mostra o significado</small></button>
+    ${L.livro.lang === 'pt' && (L.cont.capsOrig || (typeof ehAntigo === 'function' && ehAntigo(textoCap(L.cap) + ' ' + (L.cont.caps[L.cap + 1] ? textoCap(L.cap + 1) : '')))) ? `<button data-m="orto" class="${L.cont.capsOrig ? 'on' : ''}"><svg><use href="#i-livro"/></svg>Ortografia de hoje<small>${L.cont.capsOrig ? 'Ligada: toque para voltar à grafia original' : 'Troca “elle”, “metter”, “pharmacia” pela grafia atual'}</small></button>` : ''}
     <button data-m="mp3"><svg><use href="#i-baixar"/></svg>Capítulo em áudio<small>Grava este capítulo em MP3 com a voz natural</small></button>
     <button data-m="xray"><svg><use href="#i-pessoas"/></svg>Personagens e termos<small>Quem aparece, quantas vezes e onde</small></button>` : ''}
     ${pdfTexto ? `<button data-m="modo"><svg><use href="#i-${livro ? 'pdf' : 'livro'}"/></svg>${livro ? 'Ver páginas originais' : 'Ver como livro'}<small>${livro ? 'Do jeito que o PDF foi impresso' : 'Texto que se ajusta à tela'}</small></button>` : ''}
@@ -195,6 +196,7 @@ function montaMais(c) {
     if (m === 'voz') { fechaPaineis(); Voz.ativo ? pararVoz() : iniciaVoz(); }
     else if (m === 'rapida') { fechaPaineis(); abreRapida(); }
     else if (m === 'atalhos') { fechaPaineis(); janelaAtalhos(); }
+    else if (m === 'orto') { fechaPaineis(); await alternaOrtografia(); }
     else if (m === 'regua') { conf.regua = !conf.regua; salvaConf(); $('#regua').hidden = !conf.regua; posReguaPadrao(); montaMais(c); if (conf.regua) toast(innerWidth < 700 ? 'Toque na linha que está lendo para mover a régua' : 'A régua acompanha o mouse'); }
     else if (m === 'xray') abrePainel('xray');
     else if (m === 'modo') { fechaPaineis(); await trocaModo(); }
@@ -229,6 +231,14 @@ async function abreDicionario(palavra, rect, aba = 'dic') {
       ].filter(([re]) => re.test(pl)).map(([re, s]) => pl.replace(re, s)).filter(x => x.length > 2);
       for (const v of [...new Set([pl, palavra, palavra[0].toUpperCase() + palavra.slice(1).toLowerCase(), ...sing])]) { r = await wikcionario(v, lang); if (r?.length) break; }
       if (!r?.length && lang === 'pt') r = await dicAberto(palavra.toLowerCase());
+      // "velhas" = "feminino plural de velho": mostra também o significado de "velho"
+      const FORMA = /\b(plural|feminino|masculino|singular|pessoa|particípio|gerúndio|infinitivo|indicativo|subjuntivo|imperativo|diminutivo|aumentativo|superlativo)\b/i;
+      const defs = r?.flatMap(c => c.defs) || [];
+      if (defs.length && defs.every(d => FORMA.test(d.t) && d.t.replace(/<[^>]+>/g, '').length < 140)) {
+        const lema = defs.map(d => d.t.match(/data-p="([^"]+)"/)?.[1]).find(x => x && x.toLowerCase() !== pl);
+        const r2 = lema && await wikcionario(lema, lang).catch(() => null);
+        if (r2?.length) { const f = r.fonte; r = [...r2.map(c => ({ classe: `${lema} · ${c.classe}`, defs: c.defs })), ...r]; r.fonte = f; }
+      }
       if (pop.hidden || !corpo()) return;
       const guardou = r?.length && typeof guardaPalavra === 'function' && guardaPalavra(palavra, r) !== false;
       corpo().innerHTML = r?.length ? r.map(cl => `<div class="classe">${esc(cl.classe)}</div><ol>${cl.defs.slice(0, 8).map(d => `<li>${d.t}${d.ex.slice(0, 1).map(x => `<span class="ex">${x}</span>`).join('')}</li>`).join('')}</ol>`).join('') + `<div class="rodape-pop">Fonte: ${r.fonte || 'Wikcionário'}${guardou && palavra.split(/\s+/).length <= 2 ? ' · <button class="lema" data-vocab>★ guardada no seu vocabulário</button>' : ''}</div>`
@@ -254,19 +264,20 @@ function lerWikitexto(w, lang) {
   const classes = []; let atual = null;
   for (const l of s.split('\n')) {
     const h = l.match(/^(={2,4})\s*(.+?)\s*\1\s*$/);
-    if (h) { const nome = h[2].replace(/\{\{([^|}]+)(?:\|[^}]*)?\}\}/g, '$1').replace(/[[\]]/g, '').trim(); atual = /substantivo|verbo|adjetivo|advérbio|pronome|preposição|conjunção|interjeição|numeral|artigo|locução|forma|contração|expressão|sigla|abreviatura|frase|nome próprio|prefixo|sufixo/i.test(nome) && !/tradu|etimolog|pronún|ver também|referên|sinôn|antôn|conjugação|declinação/i.test(nome) ? { classe: nome, defs: [] } : null; if (atual) classes.push(atual); continue; }
+    if (h) { const nome = h[2].replace(/<sup>[\s\S]*?<\/sup>|<[^>]+>/gi, '').replace(/\{\{([^|}]+)(?:\|[^}]*)?\}\}/g, '$1').replace(/[[\]]/g, '').trim(); atual = /substantivo|verbo|adjetivo|advérbio|pronome|preposição|conjunção|interjeição|numeral|artigo|locução|forma|contração|expressão|sigla|abreviatura|frase|nome próprio|prefixo|sufixo/i.test(nome) && !/tradu|etimolog|pronún|ver também|referên|sinôn|antôn|conjugação|declinação/i.test(nome) ? { classe: nome, defs: [] } : null; if (atual) classes.push(atual); continue; }
     if (!atual) continue;
     if (/^#\s*[^:*#]/.test(l)) { const t = limpaWiki(l.replace(/^#\s*/, '')); if (t.replace(/<[^>]+>/g, '').trim()) atual.defs.push({ t, ex: [] }); }
     else if (/^#:\s*/.test(l) && atual.defs.length) atual.defs[atual.defs.length - 1].ex.push(limpaWiki(l.replace(/^#:\s*/, '')));
   }
-  const r = classes.filter(c => c.defs.length); return r.length ? r : null;
+  const r = []; for (const c of classes.filter(c => c.defs.length)) { const ig = r.find(x => x.classe.toLowerCase() === c.classe.toLowerCase()); if (ig) ig.defs.push(...c.defs); else r.push(c); } // a mesma classe duas vezes (substantivo¹, substantivo²) vira uma só
+  return r.length ? r : null;
 }
 function limpaWiki(s) {
   s = s.replace(/<ref[^>]*\/>|<ref[^>]*>[\s\S]*?<\/ref>/g, '').replace(/<!--[\s\S]*?-->/g, '');
   for (let k = 0; k < 4; k++) s = s.replace(/\{\{(?:escopo2?|escopo\|[a-z]{2,3})\|([^{}]*)\}\}/gi, (_, a) => '(' + a.split('|').filter(x => !/^[a-z]{2,3}$/.test(x)).join(', ') + ') ').replace(/\{\{(?:l|link|w|termo|m)\|(?:[a-z]{2,3}\|)?([^|{}]+)[^{}]*\}\}/gi, '[[$1]]').replace(/\{\{[^{}]*\}\}/g, '');
   s = esc(s.replace(/<[^>]+>/g, ''));
   s = s.replace(/\[\[(?:[^\]|]*:)?([^\]|]+)\|([^\]]+)\]\]/g, (_, a, b) => `<button class="lema" data-p="${a}">${b}</button>`).replace(/\[\[([^\]|:]+)\]\]/g, (_, a) => `<button class="lema" data-p="${a}">${a}</button>`).replace(/\[\[[^\]]*\]\]/g, '');
-  return s.replace(/&#39;&#39;&#39;(.+?)&#39;&#39;&#39;/g, '<b>$1</b>').replace(/&#39;&#39;(.+?)&#39;&#39;/g, '<i>$1</i>').replace(/\s+/g, ' ').trim();
+  return s.replace(/\(\s*[,\s]*\)\s*/g, '').replace(/&#39;&#39;&#39;(.+?)&#39;&#39;&#39;/g, '<b>$1</b>').replace(/&#39;&#39;(.+?)&#39;&#39;/g, '<i>$1</i>').replace(/\s+/g, ' ').trim();
 }
 async function dicAberto(p) {
   try {
@@ -657,7 +668,7 @@ async function estatisticas() {
   // meta do ano
   const metaAno = conf.metaAno || 12, fracAno = Math.min(1, doAno.length / metaAno);
   const diaDoAno = (Date.now() - new Date(ano, 0, 1)) / 864e5, esperado = metaAno * diaDoAno / 365, faltamDias = Math.max(1, Math.ceil(365 - diaDoAno));
-  const ritmo = doAno.length >= metaAno ? 'Meta do ano cumprida! 🎉' : doAno.length >= Math.floor(esperado) ? 'Você está no ritmo 👏' : `Faltam ${plural(metaAno - doAno.length, 'livro')} em ${plural(faltamDias, 'dia')}`;
+  const ritmo = doAno.length >= metaAno ? 'Meta do ano cumprida! 🎉' : doAno.length >= Math.floor(esperado) ? 'Você está no ritmo 👏' : faltamDias <= 20 && metaAno - doAno.length > faltamDias / 7 ? `Em ${plural(faltamDias, 'dia')} começa ${ano + 1}: que tal já pensar na meta do ano que vem? 📚` : `Faltam ${plural(metaAno - doAno.length, 'livro')} em ${plural(faltamDias, 'dia')}`;
   // mapa de calor: últimas 26 semanas, uma coluna por semana
   const SEM = 26, ini = new Date(); ini.setHours(12, 0, 0, 0); ini.setDate(ini.getDate() - ini.getDay() - (SEM - 1) * 7);
   const nivel = m => !m ? 0 : m < metaMin / 2 ? 1 : m < metaMin ? 2 : m < metaMin * 2 ? 3 : 4;
@@ -694,6 +705,7 @@ async function estatisticas() {
     if (e.target.closest('[data-fecha]')) d.close();
   };
   d.onclose = null; if (!d.open) d.showModal();
+  d.querySelector('[data-fecha]')?.focus({ preventScroll: true }); // o cursor não começa num botão de meta (parecia escolhido)
 }
 /* chamado quando um livro chega ao fim */
 window.livroTerminado = async () => {

@@ -687,7 +687,7 @@ async function lerEPUB(buf, nome, prog) {
   if (!capaHref) { const id = tag('meta').find(m => m.getAttribute('name') === 'cover')?.getAttribute('content'); if (id && man[id]) capaHref = man[id].href; }
   if (!capaHref) capaHref = [...todasImgs].find(k => /cover|capa/i.test(k));
   // capítulos
-  const ctx = { imgs: todasImgs, usadas: new Set() }, caps = [], mapa = {};
+  const ctx = { imgs: todasImgs, usadas: new Set() }, caps = [], mapa = {}; let gutFim = false;
   for (let i = 0; i < spine.length; i++) {
     prog('Organizando os capítulos…', `${i + 1} de ${spine.length}`, .1 + i / spine.length * .7);
     const m = spine[i], s = txt(m.href); if (!s) continue;
@@ -695,7 +695,9 @@ async function lerEPUB(buf, nome, prog) {
     if (d.querySelector('parsererror')) d = new DOMParser().parseFromString(s, 'text/html');
     const body = d.body || d.getElementsByTagName('body')[0]; if (!body) continue;
     ctx.base = m.href.includes('/') ? m.href.slice(0, m.href.lastIndexOf('/') + 1) : ''; ctx.path = m.href;
-    const html = `<div data-id="${esc(m.href)}">${[...body.childNodes].map(c => limpaNo(c, ctx)).join('')}</div>`;
+    if (gutFim) continue; // depois do fim do livro no Gutenberg só vem a licença em inglês
+    let html = `<div data-id="${esc(m.href)}">${[...body.childNodes].map(c => limpaNo(c, ctx)).join('')}</div>`;
+    if (/PROJECT GUTENBERG/i.test(html)) { const g = cortaGutenberg(html); html = g.html; gutFim = g.fim; }
     const texto = textoDeHtml(html);
     if (!texto.trim() && !/<img/.test(html)) continue;
     mapa[m.href] = caps.length;
@@ -758,12 +760,29 @@ async function lerEPUB(buf, nome, prog) {
   // pedaço curto que só continua o capítulo anterior: volta a fazer parte dele
   for (let i = caps.length - 1; i > 0; i--) if (caps[i].cont === 'arq' && caps[i - 1].chars + caps[i].chars < 50000) { const a = caps[i - 1], b = caps[i]; a.html += b.html; a.chars += b.chars; caps.splice(i, 1); toc.forEach(x => { if (x.cap === i) { x.cap = i - 1; x.off += a.chars - b.chars; } else if (x.cap > i) x.cap--; }); }
   for (let i = 1; i < caps.length; i++) if (caps[i].cont) { caps[i].t = caps[i - 1].t.replace(/ \(continuação\)$/, '') + ' (continuação)'; delete caps[i].cont; }
+  // títulos todos em MAIÚSCULAS ficam só com a inicial maiúscula ("Dom Casmurro por Machado de Assis")
+  caps.forEach(c => { c.t = tituloSuave(c.t); }); toc.forEach(x => { x.t = tituloSuave(x.t); });
   for (const k of ctx.usadas) { const ext = k.split('.').pop().toLowerCase(); imgs[k] = new Blob([z[k]], { type: ext === 'svg' ? 'image/svg+xml' : ext === 'png' ? 'image/png' : ext === 'gif' ? 'image/gif' : ext === 'webp' ? 'image/webp' : 'image/jpeg' }); }
   let capa = null; if (capaHref && z[capaHref] && !capaGenerica) capa = await reduzImagem(new Blob([z[capaHref]], { type: /png$/i.test(capaHref) ? 'image/png' : /svg$/i.test(capaHref) ? 'image/svg+xml' : 'image/jpeg' }), 520);
   const amostra = caps.slice(0, 6).map(c => textoDeHtml(c.html)).join(' ');
   return { tipo: 'epub', titulo: meta('title'), autor: tag('creator').map(c => c.textContent.trim()).filter(Boolean).join(', '), lang: (meta('language') || detectaLingua(amostra)).slice(0, 2).toLowerCase(), capa, caps, toc: toc.length ? toc : caps.map((c, i) => ({ t: c.t, cap: i, off: 0, n: 1 })), imgs, temTexto: true };
 }
-/* Divide um capítulo nos pontos do sumário (um pedaço por item, cortado com Range). */
+const MINUSCULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'por', 'para', 'a', 'o', 'as', 'os', 'no', 'na', 'nos', 'nas', 'ao', 'aos', 'com', 'um', 'uma']);
+function tituloSuave(t) {
+  if (!t || t.length <= 8 || !/\p{Lu}{4}/u.test(t) || t !== t.toLocaleUpperCase('pt') || /^[IVXLC\d\s.:—–-]+$/.test(t)) return t;
+  return t.toLocaleLowerCase('pt').split(/(\s+)/).map((w, i, ws) => /^\s+$/.test(w) || (i && MINUSCULAS.has(w) && !/[—–:.-]$/.test(ws[i - 2])) ? w : /^[ivxlc]+[.:]?$/.test(w) ? w.toUpperCase() : w.replace(/\p{L}/u, ch => ch.toLocaleUpperCase('pt'))).join('');
+}
+/* Livros do Projeto Gutenberg: tira o cabeçalho e a licença em inglês (antes do "*** START" e depois do "*** END"),
+   para o livro abrir na história e o "faltam X min" contar só o texto de verdade. */
+function cortaGutenberg(html) {
+  const t = document.createElement('template'); t.innerHTML = html; const raiz = t.content.firstElementChild; let fim = false;
+  const marca = re => { const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (re.test(n.data)) { let e = n.parentElement; while (e !== raiz && e.parentElement !== raiz && e.parentElement.textContent.length < 400) e = e.parentElement; return e; } return null; };
+  const ini = marca(/\*{3}\s*START OF (THE|THIS) PROJECT GUTENBERG/i);
+  if (ini && ini !== raiz) { const r = document.createRange(); r.setStart(raiz, 0); r.setEndAfter(ini); r.deleteContents(); }
+  const fimEl = marca(/\*{3}\s*END OF (THE|THIS) PROJECT GUTENBERG/i);
+  if (fimEl && fimEl !== raiz) { const r = document.createRange(); r.setStartBefore(fimEl); r.setEnd(raiz, raiz.childNodes.length); r.deleteContents(); fim = true; }
+  return { html: ini || fim ? t.innerHTML : html, fim };
+}/* Divide um capítulo nos pontos do sumário (um pedaço por item, cortado com Range). */
 function divideNoSumario(c, alvos) {
   return divideEm(c, t => alvos.map(a => t.content.querySelector(`[data-id="${CSS.escape(a.alvo)}"]`)));
 }
@@ -1017,14 +1036,14 @@ async function mostraEstante() {
   $('#prateleira').innerHTML = (typeof filtraEstantes === 'function' ? filtraEstantes(livros, E) : livros).map((l, i) => { const e = E[l.id] || {}, pct = Math.round((e.pct || 0) * 100); return `<div class="card" data-id="${l.id}" tabindex="0" style="--i:${Math.min(i, 14)}">${!e.ultimo ? '<span class="selo-novo">NOVO</span>' : ''}<button class="card-menu" data-menu="${l.id}" title="Opções" aria-label="Opções do livro"><svg><use href="#i-pontos"/></svg></button>${capaHTML(l)}<div class="card-tit">${esc(l.titulo)}</div>${l.autor ? `<div class="card-aut">${esc(l.autor)}</div>` : ''}<div class="card-prog">${pct >= 99 ? '✓ Lido' : e.ultimo ? `<div class="barra-prog"><i style="width:${pct}%"></i></div>${pct}%` : `${l.tipo.toUpperCase()}${l.paginas ? ` · ${l.paginas} págs.` : ''}`}</div></div>`; }).join('');
 }
 async function menuLivro(id) {
-  const l = await DB.get('livros', id), e = await DB.get('estado', id);
-  const v = await dialogo({ titulo: l.titulo, html: `<dl class="info-livro"><dt>Autor</dt><dd>${esc(l.autor || '—')}</dd><dt>Formato</dt><dd>${l.tipo.toUpperCase()}${l.paginas ? ` · ${l.paginas} páginas` : ''}</dd><dt>Lido</dt><dd>${Math.round((e?.pct || 0) * 100)}%${e?.segundos ? ` em ${fmtMin(e.segundos / 60)}` : ''}</dd><dt>Destaques</dt><dd>${e?.destaques?.length || 0}</dd><dt>Arquivo</dt><dd>${esc(l.nome || '')}</dd></dl>${typeof chipsEstante === 'function' ? chipsEstante(l) : ''}`, botoes: [{ t: 'Remover da estante', v: 'apagar', perigo: true }, { t: 'Baixar arquivo', v: 'baixar' }, ...(l.tipo === 'pdf' && !l.temTexto ? [{ t: 'Transformar em livro', v: 'ocr' }] : []), { t: 'Ler', v: 'ler', pri: true }] });
+  const l = await DB.get('livros', id), e = await DB.get('estado', id), lendo = typeof L !== 'undefined' && L.aberto && L.id === id;
+  const v = await dialogo({ titulo: l.titulo, html: `<dl class="info-livro"><dt>Autor</dt><dd>${esc(l.autor || '—')}</dd><dt>Formato</dt><dd>${l.tipo.toUpperCase()}${l.paginas ? ` · ${l.paginas} páginas` : ''}</dd><dt>Lido</dt><dd>${Math.round((e?.pct || 0) * 100)}%${e?.segundos ? ` em ${fmtMin(e.segundos / 60)}` : ''}</dd><dt>Destaques</dt><dd>${e?.destaques?.length || 0}</dd><dt>Arquivo</dt><dd>${esc(l.nome || '')}</dd></dl>${typeof chipsEstante === 'function' ? chipsEstante(l) : ''}`, botoes: [{ t: 'Remover da estante', v: 'apagar', perigo: true }, { t: 'Baixar arquivo', v: 'baixar' }, ...(l.tipo === 'pdf' && !l.temTexto ? [{ t: 'Transformar em livro', v: 'ocr' }] : []), lendo ? { t: 'Voltar ao livro', v: 'fechar', pri: true } : { t: 'Ler', v: 'ler', pri: true }] });
   if (v === 'ler') abreLivro(id);
   if (v === 'ocr') await transformaEscaneado(id);
   if (v === 'baixar') { const a = await DB.get('arquivos', id); if (a) await salvaArquivo(a.blob, l.nome || l.titulo); }
   if (v === 'apagar') {
     const c = await dialogo({ titulo: 'Remover este livro?', texto: `"${l.titulo}" sai da estante junto com ${e?.destaques?.length ? `os ${e.destaques.length} destaques e ` : ''}o progresso de leitura. O arquivo original no seu computador ou celular não é afetado.`, botoes: [{ t: 'Cancelar', v: false }, { t: 'Remover', v: true, perigo: true }] });
-    if (c) { for (const s of ['livros', 'conteudo', 'estado', 'arquivos']) await DB.del(s, id); urlsCapa.delete(id); toast('Livro removido'); mostraEstante(); }
+    if (c) { if (lendo) await fechaLivro(); for (const s of ['livros', 'conteudo', 'estado', 'arquivos']) await DB.del(s, id); urlsCapa.delete(id); toast('Livro removido'); mostraEstante(); }
   }
 }
 

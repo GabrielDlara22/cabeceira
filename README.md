@@ -51,6 +51,7 @@ A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta pa
 ### Para ler melhor
 - **Toque numa palavra**: dicionário (Wikcionário), Wikipédia e tradução. Plural e feminino são procurados na forma do dicionário.
 - **Palavras difíceis**: as palavras pouco comuns ganham um sublinhado pontilhado; um toque mostra o significado, sem precisar selecionar.
+- **Ortografia de hoje**: clássicos antigos ("elle", "metter", "pharmacia", "difficuldade") passam para a grafia atual com um toque. Os destaques e marcadores continuam no lugar, e dá para voltar ao original quando quiser.
 - **Meu vocabulário**: toda palavra que você consulta fica guardada com a frase do livro. Revise em cartões (repetição espaçada) e baixe a lista para o Anki ou uma planilha.
 - **Destaques** em 4 cores, sublinhado e **notas**; exporte tudo em Markdown.
 - **Todos os destaques num lugar só**: busque e filtre por cor os trechos de todos os livros, e toque num deles para abrir o livro bem ali. Na estante, um destaque antigo aparece por dia para você **relembrar**.

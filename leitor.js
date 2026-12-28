@@ -33,6 +33,7 @@ async function abreLivro(id) {
   est.ultimo = Date.now(); salvaPos();
   L.tVirada = Date.now(); L.ultAtiv = Date.now();
   pedeTelaAcesa();
+  window.dicaOrtografia?.();
   if (!localStorage.getItem('cabeceira.dica')) { localStorage.setItem('cabeceira.dica', 1); setTimeout(() => window.guiaToque?.(), 500); }
 }
 async function fechaLivro(trocando = false) {
@@ -117,7 +118,13 @@ function noDoOff(off) { const { ini } = L.idx; let lo = 0, hi = ini.length - 1; 
 function rangeDe(a, b) {
   const { nos, ini } = L.idx; if (!nos.length) return null;
   const i = noDoOff(a), j = noDoOff(Math.max(a, b - 1)), r = document.createRange();
-  r.setStart(nos[i], Math.min(a - ini[i], nos[i].data.length)); r.setEnd(nos[j], Math.min(b - ini[j], nos[j].data.length)); return r;
+  // letra capitular: o Chrome pinta o grifo dela fora do lugar (um quadradinho solto); o grifo começa na letra seguinte
+  let oa = Math.min(a - ini[i], nos[i].data.length);
+  if (b - a > 1 && !nos[i].data.slice(0, oa).trim() && /^\s*\p{L}/u.test(nos[i].data.slice(oa)) && nos[i].parentElement.closest('.capitular:not(.cont)') && !fluxo().classList.contains('sem-capitular')) {
+    const p = nos[i].parentElement.closest('.capitular:not(.cont)'), w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode()) && !n.data.trim());
+    if (n === nos[i]) oa = nos[i].data.search(/\p{L}/u) + 1;
+  }
+  r.setStart(nos[i], oa); r.setEnd(nos[j], Math.min(b - ini[j], nos[j].data.length)); return r;
 }
 function retDoOff(off) {
   const { nos, ini, total } = L.idx; if (!nos.length) return null;
@@ -355,6 +362,9 @@ function selecaoAtual() {
   let a = offDe(r.startContainer, r.startOffset), b = offDe(r.endContainer, r.endOffset);
   const t = textoCap(L.cap); while (a < b && /\s/.test(t[a])) a++; while (b > a && /\s/.test(t[b - 1])) b--;
   if (b <= a) return null;
+  // sempre palavras inteiras: começar ou terminar no meio de uma palavra corta o destaque (e muda a quebra das linhas)
+  const letra = ch => ch && /[\p{L}\p{N}'’-]/u.test(ch);
+  while (a > 0 && letra(t[a - 1]) && letra(t[a])) a--; while (b < t.length && letra(t[b]) && letra(t[b - 1])) b++;
   return { a, b, txt: textoEntre(a, b), rect: r.getBoundingClientRect() };
 }
 let _selT, L_sel = null, L_dest = null;

@@ -662,7 +662,7 @@ body.tema-escuro[data-tema=meu] #regua > div { background: rgba(0,0,0,.62) }
 
 /* ---------- central de destaques e "relembre" ---------- */
 .pinta-amarelo { --pc: #f7cf3c } .pinta-verde { --pc: #7fcf7f } .pinta-azul { --pc: #73aef5 } .pinta-rosa { --pc: #f48ab0 } .pinta-sublinhado { --pc: var(--acento) }
-#relembre { margin: 0 0 30px }
+#relembre { max-width: 1180px; margin: 0 auto 30px }
 .rel-card { position: relative; border: 1px solid var(--linha); border-radius: 22px; padding: clamp(18px, 3vw, 28px) clamp(20px, 3.4vw, 34px); background: color-mix(in srgb, var(--papel) 80%, transparent) }
 .rel-rot { font-size: 11.5px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--acento); margin-bottom: 10px }
 .rel-card blockquote { margin: 0; font-family: var(--serifa); font-size: clamp(16px, 1.9vw, 20px); line-height: 1.55; border-left: 3px solid var(--pc); padding-left: 16px; text-wrap: pretty }
@@ -749,3 +749,6 @@ kbd { font: 600 11.5px/1 ui-monospace, Consolas, monospace; padding: 4px 7px; bo
 #leitor::after { right: 18px; transform: translateX(-6px); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E") }
 #leitor[data-zona="ant"]::before, #leitor[data-zona="prox"]::after { opacity: 1; transform: none }
 #leitor[data-zona="ant"] #mesa, #leitor[data-zona="prox"] #mesa { cursor: pointer }
+
+/* folha de rosto feita só de títulos seguidos (Gutenberg): só o último título segura o texto, senão o bloco inteiro pula de página e deixa uma em branco */
+#fluxo :is(h1, h2, h3, h4, h5, h6):has(+ :is(h1, h2, h3, h4, h5, h6, hr)), #fluxo hr:has(+ :is(h1, h2, h3, h4, h5, h6, hr)) { break-after: auto }

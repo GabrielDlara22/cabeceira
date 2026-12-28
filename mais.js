@@ -373,7 +373,7 @@ async function irAoDestaque(id, cap, a) {
 let _relembreN = 0;
 async function mostraRelembre() {
   const el = $('#relembre'); if (!el) return;
-  const D = (await todosDestaques()).filter(d => d.txt.length > 30 && d.txt.length < 600);
+  const D = (await todosDestaques()).filter(d => d.txt.length > 30 && d.txt.length < 600 && Date.now() - (d.quando || 0) > 864e5); // só destaques de outro dia: o de agora você ainda lembra
   if (!D.length) { el.hidden = true; return; }
   const dia = Math.floor(Date.now() / 864e5), d = D[(dia * 7919 + _relembreN) % D.length];
   el.hidden = false;
@@ -460,7 +460,7 @@ async function boasVindas() {
   if ((await DB.todos('livros')).length) return; // quem já usava não precisa
   const item = (ic, t, s) => `<div class="ola-item"><svg><use href="#${ic}"/></svg><div><b>${t}</b><span>${s}</span></div></div>`;
   const v = await dialogo({
-    titulo: 'Bem-vindo à Cabeceira',
+    titulo: 'Boas-vindas à Cabeceira',
     html: `<p>Um leitor que transforma PDF, EPUB, Kindle (MOBI/AZW3), FB2 e Word em um livro de verdade, com páginas para virar.</p>
       <div class="ola">${item('i-mais', 'Traga seus livros', 'Toque em “Adicionar livro”, ou pegue um clássico grátis na biblioteca logo abaixo.')}
       ${item('i-livro', 'Leia do seu jeito', 'Tema, letra, tamanho e cores no botão Aa. Dá até para ter um jeito só para cada livro.')}
@@ -529,6 +529,115 @@ if (matchMedia('(pointer: fine)').matches) {
 // nome do livro na aba do navegador
 const TITULO_SITE = document.title;
 setInterval(() => { const t = L.aberto && L.livro ? `${L.livro.titulo} · Cabeceira` : TITULO_SITE; if (document.title !== t) document.title = t; }, 1000);
+
+/* ---------------- ortografia de hoje ---------------- */
+// Clássicos de antes de 1911 ("elle", "metter", "pharmacia", "historias"): troca cada palavra pela grafia atual,
+// só quando a palavra nova existe no dicionário. O original fica guardado e dá para voltar.
+const ANTIGA = /\b(elle|ella|elles|ellas|aquelle|aquella|aquelles|aquellas|nelle|nella|delle|della|daquelle|daquella|hontem|metter|commigo|comtudo|emfim|sómente|tambem|alli|pharmacia|theatro|cousa|cousas|mez|paiz|logar|annos|ninguem|alguem|tambem|porém|sahir|sahiu|comprehend\w*|diccionario\w*|difficuldade\w*)\b/gi;
+const ehAntigo = t => (t.slice(0, 40000).match(ANTIGA) || []).length >= 6;
+async function criaModernizador() {
+  const lex = await lexicoPT(); if (!lex) return null;
+  const sem = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const fq = w => lex.freq.get(w) || 0;
+  const mapa = new Map(); // sem acento → grafia atual mais comum
+  for (const w of [...lex.todas, ...lex.freq.keys()]) { const k = sem(w), a = mapa.get(k); if (!a || fq(w) > fq(a)) mapa.set(k, w); }
+  // formas antigas que coincidem com palavras de hoje ("quiz" é o teste em inglês)
+  const FIXAS = Object.assign(Object.create(null), { quiz: 'quis', poz: 'pôs', puz: 'pus', dous: 'dois', cousa: 'coisa', cousas: 'coisas', mez: 'mês', paiz: 'país', logar: 'lugar', logares: 'lugares', hontem: 'ontem', elle: 'ele', ella: 'ela', elles: 'eles', ellas: 'elas', has: 'hás', ha: 'há', hade: 'há de', sahir: 'sair', sahiu: 'saiu', egreja: 'igreja', egrejas: 'igrejas' });
+  const REGRAS = [
+    s => s.replace(/ph/g, 'f'), s => s.replace(/th/g, 't'), s => s.replace(/rh/g, 'r'), s => s.replace(/y/g, 'i'),
+    s => s.replace(/([bcdfglmnpt])\1/g, '$1'), s => s.replace(/c([çt])/g, '$1'), s => s.replace(/mpt/g, 'nt').replace(/pt/g, 't'),
+    s => s.replace(/mn/g, 'n'), s => s.replace(/gm/g, 'm'), s => s.replace(/^h(?=[aeiouáéíóú])/, ''), s => s.replace(/([aeiouáéíóú])h(?=[aeiouáéíóú])/g, '$1'),
+    s => s.replace(/^sc(?=[ei])/, 'c'), s => s.replace(/z$/, 's'), s => s.replace(/ez$/, 'ês'), s => s.replace(/ae/g, 'ai'), s => s.replace(/ou(?=s)/, 'oi'),
+    s => s.replace(/([aeiouáéíóú])z(?=[aeiouáéíóú])/g, '$1s'),
+    s => s.replace(/[áâ](?=ra[sm]?$)/, 'a').replace(/[éê](?=ra[sm]?$)/, 'e').replace(/í(?=ra[sm]?$)/, 'i') // "pensára" → "pensara"
+  ];
+  const AMBIGUAS = new Set(['esta', 'estas', 'pode', 'por', 'para', 'pelo', 'pelos', 'pela', 'pelas', 'esse', 'este', 'tem', 'vem', 'publico', 'pratica', 'critica', 'duvida', 'secretaria', 'secretario', 'sabia', 'medico', 'pais', 'avo', 'nos', 'vos', 'mas', 'mes', 'sede', 'forma', 'formas', 'colher', 'cara', 'ate']);
+  const cache = new Map();
+  const moderna = w => {
+    if (w.length < 2 || /\d/.test(w)) return w;
+    const k = w.toLowerCase(); if (cache.has(k)) return cache.get(k);
+    let r = FIXAS[k] || k;
+    if (r === k && !lex.todas.has(k)) {
+      const vs = [k]; for (const f of REGRAS) { for (const v of [...vs]) { const n = f(v); if (n !== v && !vs.includes(n)) vs.push(n); } if (vs.length > 64) break; }
+      // a forma de hoje mais usada entre as possíveis ("tambem" → "também", "janella" → "janela")
+      let melhor = null, fm = -1;
+      const escolhe = cs => { for (const c of cs) {
+        if (!c || c === k) continue;
+        const so = sem(c) === sem(k), f = fq(c);
+        if (so && f < 20) continue; // só acento: precisa ser uma palavra comum ("padua" não vira "paduá")
+        if (so && /ra[sm]?$/.test(k) && /r[áã][so]?$/.test(c)) continue; // "lera"/"pensara" não viram futuro ("lerá")
+        if (f > fm || (f === fm && lex.todas.has(c) && !lex.todas.has(melhor))) { melhor = c; fm = f; }
+      } };
+      // primeiro a grafia exata que as regras dão ("janella" → "janela"); só se não houver, a mesma palavra com outro acento
+      escolhe(vs.filter(v => v !== k).flatMap(v => [lex.todas.has(v) || fq(v) ? v : null, mapa.get(sem(v))]));
+      if (!melhor) escolhe([mapa.get(sem(k))]);
+      if (!melhor && /[áâéêí]ra[sm]?$/.test(k)) { melhor = k.replace(/[áâ](?=ra[sm]?$)/, 'a').replace(/[éê](?=ra[sm]?$)/, 'e').replace(/í(?=ra[sm]?$)/, 'i'); fm = 1; } // "pensára" → "pensara" (o dicionário nem sempre tem)
+      // a palavra antiga já é comum hoje ("disse", "sabia", "fez"): fica como está
+      // e só acento numa palavra que existe com outro sentido ("esta"/"está", "pode"/"pôde"): fica como está
+      const soAcento = melhor && sem(melhor) === sem(k);
+      // já tem acento e é usada hoje ("saía", "saíam"): o acento é de hoje, não mexe
+      if (/[^a-z]/.test(k) && fq(k) >= 300) melhor = null;
+      if (melhor && k.length > 2 && !(fq(k) > 0 && fq(k) * 3 >= fm) && !(soAcento ? fq(k) > 20000 || AMBIGUAS.has(k) : fq(k) > 5000) && Math.abs(melhor.length - k.length) <= 3) r = melhor;
+    }
+    cache.set(k, r); return r;
+  };
+  return w => { const m = moderna(w); if (!m || typeof m !== 'string' || m === w.toLowerCase()) return w; return w === w.toUpperCase() && w.length > 1 ? m.toUpperCase() : w[0] === w[0].toUpperCase() ? m[0].toUpperCase() + m.slice(1) : m; };
+}
+// troca as palavras de um HTML; devolve o HTML novo e as mudanças [posição nova, tamanho antigo, tamanho novo]
+function modernizaHtml(html, troca) {
+  const t = document.createElement('template'); t.innerHTML = html; const muda = []; let pos = 0;
+  const w = document.createTreeWalker(t.content, NodeFilter.SHOW_TEXT); let n;
+  while ((n = w.nextNode())) {
+    const s = n.data; let out = '', ult = 0;
+    for (const m of s.matchAll(/[\p{L}]+/gu)) { if (s[m.index + m[0].length] === '-' && /^-(o|a|os|as|lo|la|los|las|me|te|se|lhe|lhes|nos|vos)\b/.test(s.slice(m.index + m[0].length))) continue; const nw = troca(m[0]); if (nw === m[0]) continue; out += s.slice(ult, m.index); muda.push([pos + out.length, m[0].length, nw.length]); out += nw; ult = m.index + m[0].length; }
+    if (ult) { out += s.slice(ult); n.data = out; }
+    pos += n.data.length;
+  }
+  return { html: t.innerHTML, muda };
+}
+// posição no texto antigo → no novo (ida) ou do novo → antigo (volta), pelas mudanças do capítulo
+function mapeiaOff(off, muda, ida) {
+  let d = 0;
+  for (const [p, a, b] of muda) {
+    const ini = ida ? p - d : p, fim = ini + (ida ? a : b); if (off < ini) break;
+    if (off < fim) return ida ? p : p - d; // dentro de uma palavra trocada: vai para o começo dela
+    d += b - a;
+  }
+  return ida ? off + d : off - d;
+}
+async function alternaOrtografia() {
+  const id = L.id, cont = L.cont, livro = L.livro, est = L.est;
+  const voltar = !!cont.capsOrig;
+  prep(voltar ? 'Voltando à ortografia original…' : 'Atualizando a ortografia…', 'Baixando o dicionário na primeira vez', .05);
+  try {
+    let caps, toc, mudas;
+    if (voltar) { caps = cont.capsOrig; toc = cont.tocOrig; mudas = cont.ortoMudas; }
+    else {
+      const troca = await criaModernizador(); if (!troca) throw new Error('Não consegui baixar o dicionário. Confira a internet e tente de novo.');
+      mudas = []; caps = cont.caps.map((c, i) => { prep('Atualizando a ortografia…', `${i + 1} de ${cont.caps.length}`, .1 + i / cont.caps.length * .8); const r = modernizaHtml(c.html, troca); mudas.push(r.muda); return { ...c, html: r.html, chars: textoDeHtml(r.html).length, t: c.t && c.t.replace(/\p{L}+/gu, troca) }; });
+      toc = cont.toc.map(x => ({ ...x, t: x.t.replace(/\p{L}+/gu, troca), off: mapeiaOff(x.off, mudas[x.cap] || [], true) }));
+    }
+    const ida = !voltar, mp = (cap, off) => mapeiaOff(off, mudas[cap] || [], ida);
+    await salvaPos(true);
+    for (const d of est.destaques) { d.a = mp(d.cap, d.a); d.b = Math.max(d.a + 1, mp(d.cap, d.b)); d.txt = textoDeHtml(caps[d.cap].html).slice(d.a, d.b); }
+    for (const f of est.favoritos) if (!f.orig) f.off = mp(f.cap, f.off);
+    est.off = mp(est.cap, est.off || 0);
+    const novo = { id, caps, toc, imgs: cont.imgs };
+    if (!voltar) Object.assign(novo, { capsOrig: cont.caps, tocOrig: cont.toc, ortoMudas: mudas });
+    livro.chars = caps.reduce((s, c) => s + c.chars, 0); livro.orto = !voltar;
+    await DB.put('conteudo', novo); await DB.put('livros', livro); await DB.put('estado', est);
+    await fechaLivro(true); prep(false); await abreLivro(id);
+    toast(voltar ? 'De volta à grafia original do livro' : 'Ortografia atualizada: "elle" agora é "ele" 😉', 3500);
+  } catch (e) { prep(false); toast(e.message || 'Não deu certo agora', 4000); }
+}
+window.alternaOrtografia = alternaOrtografia;
+// dica (uma vez por livro) quando o livro usa a grafia antiga
+window.dicaOrtografia = () => {
+  if (!L.aberto || L.modo !== 'livro' || L.livro.lang !== 'pt' || L.cont.capsOrig || L.livro.dicaOrto) return;
+  if (!ehAntigo(textoCap(L.cap) + ' ' + (L.cont.caps[L.cap + 1] ? textoCap(L.cap + 1) : ''))) return;
+  L.livro.dicaOrto = true; DB.put('livros', L.livro).catch(() => { });
+  setTimeout(() => toast('Este livro usa a grafia antiga ("elle", "metter"). Em ⋯ › Ortografia de hoje dá para atualizar.', 6000), 1500);
+};
 
 /* ---------------- ligações ---------------- */
 $('#btBackup')?.addEventListener('click', janelaBackup);
