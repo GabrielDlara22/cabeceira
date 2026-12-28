@@ -86,6 +86,12 @@ try {
   log('tela cheia:', await js(`telaCheia(); await espera(1500); return innerWidth + 'x' + innerHeight`));
   foto('07-tela-cheia');
   await js(`telaCheia(); await espera(1000); conf.tema = 'papel'; salvaConf(); aplicaAparencia(true); return 1`);
+  // novidades da 2.0
+  log('perguntar:', await js(`abrePainel('ia'); respondeTrechos('Quem é Machado?'); respondeTrechos(null); const s = document.querySelector('#iaResp').innerText.slice(0, 80); fechaPaineis(); return s`));
+  log('sincronia:', await js(`const m = await Sinc.lib(); return { trystero: typeof m.joinRoom, qr: typeof m.qrcode, leitor: typeof m.jsQR, webrtc: typeof RTCPeerConnection, camera: !!navigator.mediaDevices?.getUserMedia, compartilhar: podeCompartilhar(new Blob(['x'])) }`));
+  log('estante 3D:', await js(`await fechaLivro(); await espera(800); const m = await import('./estante3d.mjs'); const t0 = performance.now(); await m.abre(); const abriu = Math.round(performance.now() - t0); for (let i = 0; i < 40 && !m.espia().parado; i++) await espera(300); const e = m.espia(); return { ms: abriu, livros: e.livros.length, desenhos: e.desenhos }`));
+  await espera(2500); foto('08-estante-3d');
+  log('volta ao livro:', await js(`(await import('./estante3d.mjs')).fecha(); const l = (await DB.todos('livros'))[0]; await abreLivro(l.id); await espera(2500); return L.aberto`));
   log('salvar:', await js(`await salvaArquivo(new Blob(['teste da Cabeceira'], { type: 'text/plain' }), 'teste-cabeceira.txt'); await espera(1500); return 'ok'`));
   log('Downloads:', spawnSync('adb', ['shell', 'ls', '/sdcard/Download/Cabeceira/'], { encoding: 'utf8' }).stdout.trim());
 

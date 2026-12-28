@@ -64,7 +64,8 @@ async function montaPerguntar(c) {
 function nomesLidos() {
   const P = pedacosLidos(), n = new Map(), meio = /(?<=[\p{Ll},;] )(\p{Lu}\p{Ll}{2,}(?: (?:d[aeo]s? )?\p{Lu}\p{Ll}{2,})?)/gu;
   for (const p of P) for (const m of p.t.matchAll(meio)) if (!/^(Senhor|Senhora|Deus|Capitulo|Capítulo|Rua|Rio|Sr|Dona|Santo|Santa|São|Nossa|Vossa|Portugal|Brasil|Brazil|Lisboa|Paris|Europa)\b/.test(m[1])) n.set(m[1], (n.get(m[1]) || 0) + 1);
-  return [...n].filter(x => x[1] >= 3).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
+  // "Dias" e "José Dias" são a mesma pessoa: fica o nome mais completo
+  const L_ = [...n].filter(x => x[1] >= 3).sort((a, b) => b[1] - a[1]); return L_.filter(([a]) => !L_.some(([b]) => b !== a && b.split(' ').includes(a))).slice(0, 3).map(x => x[0]);
 }
 function respondeTrechos(q) {
   const el = $('#iaResp'), P = pedacosLidos(), caixa = t => { el.innerHTML = `<div class="ia-caixa"><p>${t}</p></div>`; };
