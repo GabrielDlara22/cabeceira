@@ -21,6 +21,9 @@ const novaPasta = () => mkdtempSync(join(tmpdir(), 'cabeceira-teste-'));
 
 async function abre(dados, args = [], { internet = false } = {}) {
   const e = await _electron.launch({ executablePath: binario, args: [...SEMPAUSA, ...base, ...args], env: { ...process.env, CABECEIRA_DADOS: dados, CABECEIRA_TESTE: '1' }, timeout: 40000 });
+  // se a janela sumir no meio, diz por quê: a página quebrou, ou alguém fechou
+  const t0 = Date.now(), diz = x => console.log(`   (${((Date.now() - t0) / 1000).toFixed(1)} s) ${x}`); e.process().stderr.on('data', x => { for (const l of String(x).split('\n')) if (l.includes('[queda]')) diz(l.trim()); });
+  await e.evaluate(({ app, BrowserWindow }) => { app.on('render-process-gone', (_, w, d) => console.error('[queda] página', JSON.stringify(d))); app.on('child-process-gone', (_, d) => console.error('[queda] processo', JSON.stringify(d))); const ve = j => j.on('close', () => { if (!globalThis.__fechando) console.error('[queda] janela fechada'); }); BrowserWindow.getAllWindows().forEach(ve); app.on('browser-window-created', (_, j) => ve(j)); });
   const erros = [], pedidos = [];
   if (!internet) await e.context().route(/^https?:/, r => { pedidos.push(r.request().url()); return r.abort(); });
   const p = ultima = await e.firstWindow(); p.setDefaultTimeout(30000);
