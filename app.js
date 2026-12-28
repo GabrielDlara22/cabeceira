@@ -44,11 +44,12 @@ const quando = t => { const s = (Date.now() - t) / 1000; if (s < 90) return 'ago
 function dialogo({ titulo, texto = '', html = '', botoes = [{ t: 'OK', v: true, pri: true }], campo = null }) {
   return new Promise(ok => {
     const d = $('#dlg'); d.onclick = null;
-    d.innerHTML =`<h3>${esc(titulo)}</h3>${texto ? `<p>${esc(texto)}</p>` : ''}${html}${campo != null ? `<textarea id="dlgCampo" placeholder="${esc(campo.ph || '')}">${esc(campo.valor || '')}</textarea>` : ''}<div class="dlg-acoes">${botoes.map((b, i) => `<button class="btn ${b.pri ? 'pri' : ''} ${b.perigo ? 'perigo' : ''}" data-i="${i}">${esc(b.t)}</button>`).join('')}</div>`;
+    d.innerHTML =`<h3>${esc(titulo)}</h3>${texto ? `<p>${esc(texto)}</p>` : ''}${html}${campo != null ? (campo.linha ? `<input id="dlgCampo" class="dlg-linha" maxlength="60" autocomplete="off" placeholder="${esc(campo.ph || '')}" value="${esc(campo.valor || '')}">` : `<textarea id="dlgCampo" placeholder="${esc(campo.ph || '')}">${esc(campo.valor || '')}</textarea>`) : ''}<div class="dlg-acoes">${botoes.map((b, i) => `<button class="btn ${b.pri ? 'pri' : ''} ${b.perigo ? 'perigo' : ''}" data-i="${i}">${esc(b.t)}</button>`).join('')}</div>`;
     let feito = false;
     const fim = v => { if (feito) return; feito = true; d.close(); ok(v); };
     d.querySelectorAll('.dlg-acoes button').forEach(b => b.onclick = () => { const bt = botoes[+b.dataset.i]; fim(campo != null && bt.v === true ? $('#dlgCampo').value : bt.v); });
     d.onclose = () => { if (!d.open) fim(undefined); }; // o "close" do diálogo anterior chega atrasado: não fecha este
+    if (campo?.linha) $('#dlgCampo').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); d.querySelector('.btn.pri')?.click(); } };
     d.showModal(); (campo != null ? $('#dlgCampo') : d.querySelector('.btn.pri'))?.focus();
   });
 }

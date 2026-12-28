@@ -752,3 +752,7 @@ kbd { font: 600 11.5px/1 ui-monospace, Consolas, monospace; padding: 4px 7px; bo
 
 /* folha de rosto feita só de títulos seguidos (Gutenberg): só o último título segura o texto, senão o bloco inteiro pula de página e deixa uma em branco */
 #fluxo :is(h1, h2, h3, h4, h5, h6):has(+ :is(h1, h2, h3, h4, h5, h6, hr)), #fluxo hr:has(+ :is(h1, h2, h3, h4, h5, h6, hr)) { break-after: auto }
+dialog input.dlg-linha { width: 100%; box-sizing: border-box; border: 1px solid var(--linha); border-radius: 12px; padding: 12px; background: var(--papel); font-family: var(--serifa); font-size: 16px; outline: none; margin-bottom: 4px }
+dialog input.dlg-linha:focus { border-color: var(--acento) }
+.est-del { margin-left: 6px; padding: 0 2px; font-size: 15px; line-height: 1; opacity: .75; cursor: pointer }
+.est-del:hover { opacity: 1 }

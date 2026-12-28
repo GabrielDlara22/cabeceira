@@ -20,7 +20,7 @@ function filtraEstantes(livros, E) {
   const chips = [['todos', 'Todos'], ['lendo', 'Lendo'], ['lidos', 'Lidos'], ...estantesDoUsuario().map(n => [n, n])];
   const cont = k => livros.filter(l => noFiltro(l, E[l.id], k)).length;
   const el = $('#estantesFiltro');
-  if (el) el.innerHTML = chips.map(([k, n]) => { const c = cont(k); return c || k === f || k === 'todos' || EST_FIXAS.includes(k) ? `<button data-estf="${esc(k)}" class="${k === f ? 'on' : ''}">${esc(n)}<small>${c}</small></button>` : ''; }).join('') + `<button data-estnova title="Criar uma estante">+ Nova estante</button>`;
+  if (el) el.innerHTML = chips.map(([k, n]) => { const c = cont(k); return c || k === f || k === 'todos' || EST_FIXAS.includes(k) ? `<button data-estf="${esc(k)}" class="${k === f ? 'on' : ''}">${esc(n)}<small>${c}</small>${k === f && (conf.estantes || []).includes(k) ? `<span class="est-del" data-estdel="${esc(k)}" title="Apagar esta estante" aria-label="Apagar esta estante">×</span>` : ''}</button>` : ''; }).join('') + `<button data-estnova title="Criar uma estante">+ Nova estante</button>`;
   const vis = livros.filter(l => noFiltro(l, E[l.id], f));
   if (!vis.length && f !== 'todos') setTimeout(() => { const p = $('#prateleira'); if (p && !p.children.length) p.innerHTML = `<p class="est-vazia">Nenhum livro em "${esc(chips.find(c => c[0] === f)?.[1] || f)}" ainda. Toque nos ⋯ de um livro para colocar ele aqui.</p>`; });
   return vis;
@@ -37,10 +37,12 @@ document.addEventListener('click', async e => {
     l.estantes = [...s]; await DB.put('livros', l); b.classList.toggle('on', s.has(n)); mostraEstante();
     return;
   }
+  const del = e.target.closest('[data-estdel]');
+  if (del) { e.preventDefault(); e.stopPropagation(); apagaEstante(del.dataset.estdel); return; }
   const f = e.target.closest('[data-estf]');
   if (f) { conf.estanteSel = f.dataset.estf; salvaConf(); mostraEstante(); return; }
   if (e.target.closest('[data-estnova]')) {
-    const nome = await dialogo({ titulo: 'Nova estante', texto: 'Dê um nome, como "Para as férias", "Faculdade" ou "Emprestar".', campo: { ph: 'Nome da estante' }, botoes: [{ t: 'Cancelar', v: false }, { t: 'Criar', v: true, pri: true }] });
+    const nome = await dialogo({ titulo: 'Nova estante', texto: 'Dê um nome, como "Para as férias", "Faculdade" ou "Emprestar".', campo: { ph: 'Nome da estante', linha: true }, botoes: [{ t: 'Cancelar', v: false }, { t: 'Criar', v: true, pri: true }] });
     const n = typeof nome === 'string' ? nome.trim().slice(0, 40) : '';
     if (!n) return;
     if (['todos', 'lendo', 'lidos'].includes(n.toLowerCase()) || estantesDoUsuario().includes(n)) { toast('Já existe uma estante com esse nome'); return; }
@@ -51,12 +53,14 @@ document.addEventListener('click', async e => {
 // apagar uma estante criada: segurar/clicar com o botão direito no nome
 document.addEventListener('contextmenu', async e => {
   const f = e.target.closest('[data-estf]'); if (!f || !(conf.estantes || []).includes(f.dataset.estf)) return;
-  e.preventDefault(); const n = f.dataset.estf;
+  e.preventDefault(); apagaEstante(f.dataset.estf);
+});
+async function apagaEstante(n) {
   if (!await dialogo({ titulo: `Apagar a estante "${n}"?`, texto: 'Os livros continuam na sua estante principal. Só a etiqueta some.', botoes: [{ t: 'Cancelar', v: false }, { t: 'Apagar', v: true, perigo: true }] })) return;
   conf.estantes = conf.estantes.filter(x => x !== n); if (conf.estanteSel === n) conf.estanteSel = 'todos'; salvaConf();
   for (const l of await DB.todos('livros')) if ((l.estantes || []).includes(n)) { l.estantes = l.estantes.filter(x => x !== n); await DB.put('livros', l); }
   mostraEstante();
-});
+}
 
 /* ---------------- backup: levar tudo para outro aparelho ---------------- */
 async function zipLib() { await script(LIB.fflate); return fflate; }
@@ -405,7 +409,7 @@ setInterval(() => {
   bar.hidden = false; bar.classList.toggle('pausa', parado);
   if (!parado) Auto.acum += Math.min(dt, 1000);
   bar.firstChild.style.width = Math.min(100, Auto.acum / (seg * 10)) + '%';
-  if (Auto.acum >= seg * 1000) { Auto.acum = 0; L.viraSozinho = true; const antes = L.modo === 'orig' ? O.pag : L.cap + ':' + L.pag; Promise.resolve(vira(1)).finally(() => { L.viraSozinho = false; Auto.ult = L.tVirada; if ((L.modo === 'orig' ? O.pag : L.cap + ':' + L.pag) === antes) L.autoVirar = 0; /* chegou no fim */ }); }
+  if (Auto.acum >= seg * 1000) { Auto.acum = 0; L.viraSozinho = true; const antes = L.modo === 'orig' ? O.pag : L.cap + ':' + L.pag; Promise.resolve(vira(1)).finally(() => { L.viraSozinho = false; Auto.ult = L.tVirada; if ((L.modo === 'orig' ? O.pag : L.cap + ':' + L.pag) === antes && (L.modo === 'orig' || (L.cap >= L.cont.caps.length - 1 && L.pag + L.n >= L.ncols))) L.autoVirar = 0; /* chegou no fim do livro (se só não virou desta vez, tenta de novo) */ }); }
 }, 200);
 
 /* ---------------- ampliar imagens: pinça, roda do mouse, arrastar, toque duplo ---------------- */
@@ -544,7 +548,7 @@ async function criaModernizador() {
   // formas antigas que coincidem com palavras de hoje ("quiz" é o teste em inglês)
   const FIXAS = Object.assign(Object.create(null), { quiz: 'quis', poz: 'pôs', puz: 'pus', dous: 'dois', cousa: 'coisa', cousas: 'coisas', mez: 'mês', paiz: 'país', logar: 'lugar', logares: 'lugares', hontem: 'ontem', elle: 'ele', ella: 'ela', elles: 'eles', ellas: 'elas', has: 'hás', ha: 'há', hade: 'há de', sahir: 'sair', sahiu: 'saiu', egreja: 'igreja', egrejas: 'igrejas' });
   const REGRAS = [
-    s => s.replace(/ph/g, 'f'), s => s.replace(/th/g, 't'), s => s.replace(/rh/g, 'r'), s => s.replace(/y/g, 'i'),
+    s => s.replace(/ph/g, 'f'), s => s.replace(/th/g, 't'), s => s.replace(/rh/g, 'r'), s => s.replace(/xh/g, 'x'), s => s.replace(/([éeê])o(s?)$/, '$1u$2'), s => s.replace(/y/g, 'i'),
     s => s.replace(/([bcdfglmnpt])\1/g, '$1'), s => s.replace(/c([çt])/g, '$1'), s => s.replace(/mpt/g, 'nt').replace(/pt/g, 't'),
     s => s.replace(/mn/g, 'n'), s => s.replace(/gm/g, 'm'), s => s.replace(/^h(?=[aeiouáéíóú])/, ''), s => s.replace(/([aeiouáéíóú])h(?=[aeiouáéíóú])/g, '$1'),
     s => s.replace(/^sc(?=[ei])/, 'c'), s => s.replace(/z$/, 's'), s => s.replace(/ez$/, 'ês'), s => s.replace(/ae/g, 'ai'), s => s.replace(/ou(?=s)/, 'oi'),
@@ -565,7 +569,7 @@ async function criaModernizador() {
         if (!c || c === k) continue;
         const so = sem(c) === sem(k), f = fq(c);
         if (so && f < 20) continue; // só acento: precisa ser uma palavra comum ("padua" não vira "paduá")
-        if (so && /ra[sm]?$/.test(k) && /r[áã][so]?$/.test(c)) continue; // "lera"/"pensara" não viram futuro ("lerá")
+        if (/ra[sm]?$/.test(k) && /r[áã][so]?$/.test(c)) continue; // "lera"/"pensara" não viram futuro ("lerá")
         if (f > fm || (f === fm && lex.todas.has(c) && !lex.todas.has(melhor))) { melhor = c; fm = f; }
       } };
       // primeiro a grafia exata que as regras dão ("janella" → "janela"); só se não houver, a mesma palavra com outro acento
@@ -581,7 +585,13 @@ async function criaModernizador() {
     }
     cache.set(k, r); return r;
   };
-  return w => { const m = moderna(w); if (!m || typeof m !== 'string' || m === w.toLowerCase()) return w; return w === w.toUpperCase() && w.length > 1 ? m.toUpperCase() : w[0] === w[0].toUpperCase() ? m[0].toUpperCase() + m.slice(1) : m; };
+  // palavra minúscula com letra dobrada ou "ph"/"th" que o dicionário não tem ("mettera"): simplifica direto
+  const simples = k => k.replace(/ph/g, 'f').replace(/th/g, 't').replace(/([bcdfglmnpt])\1/g, '$1').replace(/y/g, 'i');
+  const f = w => { let m = moderna(w); const min = w.length > 3 && w[0] === w[0].toLowerCase(); if (min && /([bcdfglmnpt])\1|ph|th|y/.test(m)) m = simples(m); if (/issim[oa]s?$/.test(m)) m = m.replace(/issim([oa]s?)$/, 'íssim$1'); /* superlativo: "amarissimo" → "amaríssimo" */
+    // palavra minúscula sem acento que o dicionário só conhece acentuada ("amarissimo" → "amaríssimo")
+    if (min && !lex.todas.has(m) && fq(m) < 50 && !AMBIGUAS.has(m)) { const c = mapa.get(sem(m)); if (c && c !== m && lex.todas.has(c) && !(/ra[sm]?$/.test(m) && /r[áã][so]?$/.test(c))) m = c; }
+    if (!m || typeof m !== 'string' || m === w.toLowerCase()) return w; return w === w.toUpperCase() && w.length > 1 ? m.toUpperCase() : w[0] === w[0].toUpperCase() ? m[0].toUpperCase() + m.slice(1) : m; };
+  f.simples = simples; return f;
 }
 // troca as palavras de um HTML; devolve o HTML novo e as mudanças [posição nova, tamanho antigo, tamanho novo]
 function modernizaHtml(html, troca) {
@@ -589,7 +599,13 @@ function modernizaHtml(html, troca) {
   const w = document.createTreeWalker(t.content, NodeFilter.SHOW_TEXT); let n;
   while ((n = w.nextNode())) {
     const s = n.data; let out = '', ult = 0;
-    for (const m of s.matchAll(/[\p{L}]+/gu)) { if (s[m.index + m[0].length] === '-' && /^-(o|a|os|as|lo|la|los|las|me|te|se|lhe|lhes|nos|vos)\b/.test(s.slice(m.index + m[0].length))) continue; const nw = troca(m[0]); if (nw === m[0]) continue; out += s.slice(ult, m.index); muda.push([pos + out.length, m[0].length, nw.length]); out += nw; ult = m.index + m[0].length; }
+    for (const m of s.matchAll(/\p{L}+(?:-(?:o|a|os|as)(?!\p{L}))?/gu)) {
+      let nw;
+      const pr = m[0].match(/^(\p{L}+)([aeiô])l-(o|a|os|as)$/u);
+      if (pr) { // forma antiga do pronome: "mettel-o" → "metê-lo", "acceital-o" → "aceitá-lo", "supprimil-o" → "suprimi-lo"
+        const base = (troca.simples || (x => x))(pr[1] + pr[2]), v = { a: 'á', e: 'ê', i: 'i', ô: 'ô' }[base.slice(-1)] || base.slice(-1);
+        nw = base.slice(0, -1) + v + '-l' + pr[3];
+      } else { const i = m[0].indexOf('-'); nw = i > 0 ? troca(m[0].slice(0, i)) + m[0].slice(i) : troca(m[0]); } if (nw === m[0]) continue; out += s.slice(ult, m.index); muda.push([pos + out.length, m[0].length, nw.length]); out += nw; ult = m.index + m[0].length; }
     if (ult) { out += s.slice(ult); n.data = out; }
     pos += n.data.length;
   }

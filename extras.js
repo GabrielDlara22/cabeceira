@@ -434,7 +434,7 @@ const Sono = {
   modo: 0, fim: 0, t: null,
   liga(m) { this.modo = m; clearTimeout(this.t); this.fim = typeof m === 'number' && m > 0 ? Date.now() + m * 60000 : 0; if (this.fim) this.t = setTimeout(() => { if (!Voz.ativo) this.dorme(); }, m * 60000 + 500); if (m) toast(m === 'cap' ? 'Para no fim do capítulo' : `Para em ${m} minutos`); },
   acabou() { return this.fim && Date.now() > this.fim; },
-  dorme() { this.modo = 0; this.fim = 0; tocaSom(null); toast('Boa noite 🌙 Sua página ficou guardada', 4000); salvaPos(true); }
+  dorme() { this.modo = 0; this.fim = 0; tocaSom(null); L.autoVirar = 0; /* não segue virando páginas com você dormindo */ toast('Boa noite 🌙 Sua página ficou guardada', 4000); salvaPos(true); }
 };
 
 /* ---------------- leitura rápida (uma palavra por vez) ---------------- */
