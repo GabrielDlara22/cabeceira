@@ -34,7 +34,7 @@ document.addEventListener('click', async e => {
     e.preventDefault(); e.stopPropagation();
     const l = await DB.get('livros', b.dataset.id); if (!l) return;
     const n = b.dataset.estl, s = new Set(l.estantes || []); s.has(n) ? s.delete(n) : s.add(n);
-    l.estantes = [...s]; await DB.put('livros', l); b.classList.toggle('on', s.has(n)); mostraEstante();
+    l.estantes = [...s]; l.estantesEm = Date.now(); await DB.put('livros', l); b.classList.toggle('on', s.has(n)); mostraEstante();
     return;
   }
   const del = e.target.closest('[data-estdel]');
@@ -58,7 +58,7 @@ document.addEventListener('contextmenu', async e => {
 async function apagaEstante(n) {
   if (!await dialogo({ titulo: `Apagar a estante "${n}"?`, texto: 'Os livros continuam na sua estante principal. Só a etiqueta some.', botoes: [{ t: 'Cancelar', v: false }, { t: 'Apagar', v: true, perigo: true }] })) return;
   conf.estantes = conf.estantes.filter(x => x !== n); if (conf.estanteSel === n) conf.estanteSel = 'todos'; salvaConf();
-  for (const l of await DB.todos('livros')) if ((l.estantes || []).includes(n)) { l.estantes = l.estantes.filter(x => x !== n); await DB.put('livros', l); }
+  for (const l of await DB.todos('livros')) if ((l.estantes || []).includes(n)) { l.estantes = l.estantes.filter(x => x !== n); l.estantesEm = Date.now(); await DB.put('livros', l); }
   mostraEstante();
 }
 
@@ -121,10 +121,12 @@ async function fazBackup(comLivros) {
 // junta o que veio do backup com o que já tem aqui, sem apagar nada: fica a leitura mais recente de cada livro
 function juntaEstado(a, b) {
   if (!a) return b; if (!b) return a;
-  const novo = (b.ultimo || 0) > (a.ultimo || 0) ? b : a, velho = novo === a ? b : a;
-  const porId = new Map(); for (const d of [...(velho.destaques || []), ...(novo.destaques || [])]) porId.set(d.id, d);
-  const fav = new Map(); for (const f of [...(velho.favoritos || []), ...(novo.favoritos || [])]) fav.set(`${f.orig ? 'o' + f.p : f.cap + ':' + f.off}`, f);
-  return { ...velho, ...novo, segundos: Math.max(a.segundos || 0, b.segundos || 0), destaques: [...porId.values()], favoritos: [...fav.values()], fim: a.fim && b.fim ? Math.min(a.fim, b.fim) : a.fim || b.fim };
+  const quem = e => e.movido || e.ultimo || 0, novo = quem(b) > quem(a) ? b : a, velho = novo === a ? b : a;
+  const apagados = { ...(a.apagados || {}) }; for (const [k, t] of Object.entries(b.apagados || {})) apagados[k] = Math.max(t, apagados[k] || 0);
+  const mud = d => d.mudou || d.quando || 0, porId = new Map();
+  for (const d of [...(velho.destaques || []), ...(novo.destaques || [])]) if (!apagados[d.id] && (!porId.has(d.id) || mud(d) >= mud(porId.get(d.id)))) porId.set(d.id, d);
+  const fav = new Map(); for (const f of [...(velho.favoritos || []), ...(novo.favoritos || [])]) if ((apagados[chaveFav(f)] || 0) <= (f.quando || 0)) fav.set(chaveFav(f), f);
+  return { ...velho, ...novo, ultimo: Math.max(a.ultimo || 0, b.ultimo || 0), segundos: Math.max(a.segundos || 0, b.segundos || 0), destaques: [...porId.values()], favoritos: [...fav.values()], apagados, fim: a.fim && b.fim ? Math.min(a.fim, b.fim) : a.fim || b.fim };
 }
 
 async function restauraBackup(file) {
@@ -462,6 +464,7 @@ async function boasVindas() {
   if (localStorage.getItem('cabeceira.ola')) return;
   localStorage.setItem('cabeceira.ola', '1');
   if ((await DB.todos('livros')).length) return; // quem já usava não precisa
+  if ($('#dlg').open || !$('#prep').hidden || L.aberto) return; // já está fazendo alguma coisa: não toma o lugar da janela dela
   const item = (ic, t, s) => `<div class="ola-item"><svg><use href="#${ic}"/></svg><div><b>${t}</b><span>${s}</span></div></div>`;
   const v = await dialogo({
     titulo: 'Boas-vindas à Cabeceira',

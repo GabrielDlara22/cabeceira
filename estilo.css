@@ -757,3 +757,17 @@ dialog input.dlg-linha:focus { border-color: var(--acento) }
 .est-del { margin-left: 6px; padding: 0 2px; font-size: 15px; line-height: 1; opacity: .75; cursor: pointer }
 .est-del:hover { opacity: 1 }
 dialog dd { min-width: 0; overflow-wrap: anywhere }
+
+/* ---------------- meus aparelhos ---------------- */
+#btSinc { position: relative }
+#btSinc[data-sinc=ligada]::after, #btSinc[data-sinc=trazendo]::after, #btSinc[data-sinc=procurando]::after { content: ''; position: absolute; right: 7px; top: 7px; width: 8px; height: 8px; border-radius: 50%; background: #3f9d5a }
+#btSinc[data-sinc=procurando]::after { background: #c9962e }
+#btSinc[data-sinc=trazendo]::after { animation: sincPulsa 1s infinite alternate }
+@keyframes sincPulsa { to { opacity: .25 } }
+.s-ok { color: #2f8a4a } .s-esp { color: #a8761a } .s-mau { color: #b3402a }
+.sinc-par { display: flex; gap: 18px; align-items: center; margin-top: 12px }
+.sinc-qr { flex: 0 0 168px; background: #fff; border-radius: 12px; overflow: hidden } .sinc-qr svg { display: block; width: 100%; height: auto }
+.sinc-cod { display: block; margin: 10px 0; font: 600 15px/1.6 ui-monospace, Consolas, monospace; letter-spacing: .04em; user-select: all; overflow-wrap: anywhere }
+#sincCam { width: 100%; max-height: 50vh; border-radius: 12px; background: #000; object-fit: cover }
+#sincPular { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 40; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 12px 16px; width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box }
+@media (max-width: 560px) { .sinc-par { flex-direction: column } }

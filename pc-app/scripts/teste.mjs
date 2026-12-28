@@ -27,6 +27,8 @@ async function abre(dados, args = [], { internet = false } = {}) {
   return { e, p, erros, pedidos };
 }
 const espera = (p, f, a, t = 30000) => p.waitForFunction(f, a, { timeout: t });
+// condição que consulta o banco (assíncrona): o waitForFunction não espera a resposta, então pergunta de novo até dar certo
+const esperaBanco = async (p, f, a, t = 30000) => { for (const fim = Date.now() + t; Date.now() < fim; await p.waitForTimeout(250)) if (await p.evaluate(f, a)) return; throw new Error('tempo esgotado: ' + String(f).slice(0, 90)); };
 const salvaEm = (e, destino) => e.evaluate(({ dialog }, d) => { dialog.showSaveDialog = async () => d ? { canceled: false, filePath: d } : { canceled: true }; }, destino);
 const lendo = (p, t) => espera(p, () => L.aberto && !document.querySelector('#leitor').hidden && document.querySelector('#prep').hidden && document.querySelector('#fluxo').textContent.trim().length > 40, null, t);
 const tecla = (e, keyCode) => e.evaluate(({ BrowserWindow }, keyCode) => { const w = BrowserWindow.getAllWindows()[0].webContents; w.sendInputEvent({ type: 'keyDown', keyCode }); w.sendInputEvent({ type: 'keyUp', keyCode }); }, keyCode);
@@ -111,7 +113,7 @@ const PARTES = {
     await p.evaluate(() => exemplo()); await lendo(p); await salvaEm(e, arq);
     await p.evaluate(async () => salvaArquivo(await fazBackup(true), 'x.cabeceira')); certo(existsSync(arq), 'backup salvo'); await e.close();
     ({ e, p } = await abre(b, [arq]));
-    await espera(p, async () => { const bt = document.querySelector('#dlg[open] .btn.pri'); if (bt) bt.click(); return (await DB.todos('livros')).length === 1; }); certo(true, 'backup restaurado ao abrir o arquivo');
+    await esperaBanco(p, async () => { const bt = document.querySelector('#dlg[open] .btn.pri'); if (bt) bt.click(); return (await DB.todos('livros')).length === 1; }); certo(await p.evaluate(async () => { const l = (await DB.todos('livros'))[0], c = await DB.get('conteudo', l.id), a = await DB.get('arquivos', l.id); return c.caps.length > 5 && await idDe(a.blob) === l.id; }), 'backup restaurado ao abrir o arquivo, com o livro inteiro');
     await e.close();
   },
   // lembrete: ícone perto do relógio, aviso só quando deve, e desligar desfaz
@@ -125,6 +127,35 @@ const PARTES = {
     certo(await e.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length === 0), 'fechou a janela e continuou ligado');
     certo(!(await e.evaluate(({ app }) => app.getLoginItemSettings().openAtLogin)), 'o teste não mexeu na inicialização do Windows');
     await e.close();
+  },
+  // dois aparelhos de verdade se achando pela internet: livro, página, destaques e o que foi apagado
+  async sincronia() {
+    const a = await abre(novaPasta(), [], { internet: true }), b = await abre(novaPasta(), [], { internet: true }), A = a.p, B = b.p;
+    await A.evaluate(() => exemplo()); await lendo(A);
+    const feito = await A.evaluate(async () => {
+      await vaiPara(4, 0); await vira(1); const t = textoCap(L.cap), marca = (i, cor) => { L_sel = { a: i, b: i + 40, txt: t.slice(i, i + 40) }; return novoDestaque(cor).id; };
+      const fica = marca(100, 'verde'), sai = marca(400, 'rosa'); salvaPos(); await espera(700); return { id: L.id, cap: L.cap, off: L.est.off, fica, sai };
+    });
+    const codigo = await A.evaluate(() => { Sinc.guarda({ codigo: novoCodigo(), nome: 'A' }); ligaSinc(); return formataCodigo(Sinc.dados().codigo); });
+    certo(await B.evaluate(c => leCodigo(c.toLowerCase()) === leCodigo(linkDoCodigo(leCodigo(c))) && leCodigo('ABCD') === null, codigo), 'código digitado e link do QR dão no mesmo');
+    const t0 = Date.now(); await B.evaluate(c => { Sinc.guarda({ codigo: leCodigo(c), nome: 'B' }); ligaSinc(); }, codigo);
+    await espera(B, () => Sinc.pares.size > 0, null, 60000); console.log(`   os aparelhos se acharam em ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    await esperaBanco(B, async id => !!(await DB.get('estado', id))?.destaques?.length, feito.id, 60000);
+    const veio = await B.evaluate(async id => { const e = await DB.get('estado', id), l = await DB.get('livros', id), q = await DB.get('arquivos', id); return { cap: e.cap, off: e.off, ds: e.destaques.map(d => d.id).sort(), capa: !!l.capa, ok: await idDe(q.blob) === id }; }, feito.id);
+    certo(veio.ok && veio.capa, `livro chegou inteiro, com a capa (${((Date.now() - t0) / 1000).toFixed(1)} s no total)`); certo(veio.cap === feito.cap && veio.off === feito.off && veio.ds.length === 2, 'mesma página e os 2 destaques');
+    // B abre o livro e fica parado: não pode puxar o A para trás
+    await B.evaluate(id => { document.querySelector('#dlg').close(); return abreLivro(id); }, feito.id); await lendo(B); await A.evaluate(async sai => { for (let i = 0; i < 3; i++) { await vira(1); await espera(300); } L.est.destaques = L.est.destaques.filter(d => d.id !== sai); salvaPos(); }, feito.sai);
+    await espera(B, () => document.querySelector('#sincPular'), null, 20000); certo(true, 'página virada no A aparece como convite no B, ao vivo'); await B.screenshot({ path: join(telas, 'sinc-convite.png') });
+    await espera(B, f => L.est.destaques.length === 1 && L.est.destaques[0].id === f, feito.fica, 10000); certo(true, 'destaque apagado no A some no B');
+    await B.click('#sincPular .btn.pri'); await B.waitForTimeout(3500);
+    const [pa, pb] = await Promise.all([A, B].map(p => p.evaluate(() => ({ cap: L.cap, off: offInicioPag(), n: L.est.destaques.length })))); certo(JSON.stringify(pa) === JSON.stringify(pb), `os dois na mesma página (${JSON.stringify(pa)})`);
+    // B remove o livro: continua no A e não volta sozinho para o B
+    await B.evaluate(async id => { await fechaLivro(); localStorage.setItem('cabeceira.removidos', JSON.stringify({ [id]: Date.now() })); for (const s of ['livros', 'conteudo', 'estado', 'arquivos']) await DB.del(s, id); Sinc.troca(); }, feito.id); await B.waitForTimeout(4000);
+    certo(await B.evaluate(async () => (await DB.todos('livros')).length === 0) && await A.evaluate(async () => (await DB.todos('livros')).length === 1), 'livro removido num aparelho fica só no outro');
+    await A.evaluate(() => { janelaSinc(); }); await A.waitForSelector('.sinc-qr svg'); await a.e.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.moveTop(); w.focus(); }); await A.waitForTimeout(600); await A.screenshot({ path: join(telas, 'sinc-janela.png') });
+    semErros([...a.erros, ...b.erros].filter(x => !/WebSocket|ERR_|Failed to load resource/.test(x)), 'nenhum erro na página');
+    certo(await A.evaluate(() => { const h = limpaHTML('<p onclick="x()">oi<script>1</scr' + 'ipt><img src="a" onerror="y()"><a href="javascript:z()">b</a></p>'); return !/onclick|onerror|javascript|script/.test(h) && /oi/.test(h); }), 'texto que chega de fora é limpo');
+    await a.e.close(); await b.e.close();
   },
   // vozes do Windows e voz natural (esta baixa uns 90 MB)
   async voz() {

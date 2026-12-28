@@ -30,7 +30,7 @@ async function abreLivro(id) {
   else await vaiPara(Math.min(est.cap || 0, cont.caps.length - 1), est.off || 0);
   marcasTrilho();
   if (est.ultimo && Date.now() - est.ultimo > 6 * 3600e3 && (L.modo === 'livro' ? est.off > 200 || est.cap > 0 : false)) ondeParei(est);
-  est.ultimo = Date.now(); salvaPos();
+  est.ultimo = Date.now(); lembraMarcas(); salvaPos(false, false);
   L.tVirada = Date.now(); L.ultAtiv = Date.now();
   pedeTelaAcesa();
   window.dicaOrtografia?.();
@@ -306,7 +306,14 @@ function marcasTrilho() {
   el.innerHTML = L.base.slice(1).map(b => `<i style="left:${(b / L.total * 100).toFixed(2)}%"></i>`).join('');
 }
 let _salvaT;
-function salvaPos(agora = false) {
+// o que foi apagado fica anotado: sem isso, um destaque removido aqui voltaria pelo outro aparelho
+const chaveFav = f => f.orig ? 'o' + f.p : f.cap + ':' + f.off;
+const marcasDe = e => new Set([...(e.destaques || []).map(d => d.id), ...(e.favoritos || []).map(chaveFav)]);
+function lembraMarcas() { L.marcas = marcasDe(L.est); }
+function anotaApagados() { const m = marcasDe(L.est); for (const k of L.marcas || []) if (!m.has(k)) (L.est.apagados ||= {})[k] = Date.now(); L.marcas = m; }
+// moveu: a pessoa mudou de página ou marcou algo (abrir o livro não conta como leitura mais nova)
+function salvaPos(agora = false, moveu = !agora) {
+  if (L.est) { if (moveu) L.est.movido = Date.now(); anotaApagados(); if (moveu) window.sincMudou?.(L.est); }
   clearTimeout(_salvaT);
   const f = () => {
     if (!L.est) return; L.est.ultimo = Date.now(); L.est.modo = L.modo;
@@ -393,11 +400,11 @@ async function acaoSel(acao, cor) {
   const dest = L_dest, sel = L_sel;
   const alvo = dest || sel; if (!alvo) return;
   const txt = dest ? dest.txt : sel.txt;
-  if (cor) { if (dest) { dest.cor = cor; pintaDestaques(); salvaPos(); } else novoDestaque(cor); escondeSel(); return; }
+  if (cor) { if (dest) { dest.cor = cor; dest.mudou = Date.now(); pintaDestaques(); salvaPos(); } else novoDestaque(cor); escondeSel(); return; }
   if (acao === 'apagar' && dest) { L.est.destaques = L.est.destaques.filter(d => d !== dest); pintaDestaques(); salvaPos(); escondeSel(); toast('Destaque apagado'); return; }
   if (acao === 'nota') {
     escondeSel(); const v = await dialogo({ titulo: dest?.nota ? 'Editar nota' : 'Nova nota', html: `<p style="font-family:var(--serifa);font-style:italic">“${esc(txt.length > 220 ? txt.slice(0, 220) + '…' : txt)}”</p>`, campo: { valor: dest?.nota || '', ph: 'O que você pensou sobre esse trecho?' }, botoes: [{ t: 'Cancelar', v: false }, { t: 'Salvar nota', v: true, pri: true }] });
-    if (typeof v === 'string') { const d = dest || novoDestaque('amarelo', sel); if (d) { d.nota = v.trim(); pintaDestaques(); salvaPos(); toast('Nota salva'); } }
+    if (typeof v === 'string') { const d = dest || novoDestaque('amarelo', sel); if (d) { d.nota = v.trim(); d.mudou = Date.now(); pintaDestaques(); salvaPos(); toast('Nota salva'); } }
     return;
   }
   if (acao === 'copiar') { await navigator.clipboard?.writeText(`“${txt}”\n— ${L.livro.autor ? L.livro.autor + ', ' : ''}${L.livro.titulo}`).catch(() => { }); getSelection().removeAllRanges(); escondeSel(); toast('Copiado, com o nome do livro'); return; }
@@ -664,5 +671,5 @@ const Tempo = {
 };
 setInterval(() => {
   if (!L.aberto || document.hidden || Date.now() - L.ultAtiv > 150000 && !(window.Voz?.ativo)) return;
-  L.est.segundos = (L.est.segundos || 0) + 15; Tempo.soma(15); salvaPos();
+  L.est.segundos = (L.est.segundos || 0) + 15; Tempo.soma(15); salvaPos(false, false);
 }, 15000);

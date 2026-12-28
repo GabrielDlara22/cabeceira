@@ -39,7 +39,7 @@ const TIPOS = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=
 const CSP = [
   "default-src 'self'", "script-src 'self' blob: 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline' blob:",
   "img-src 'self' blob: data: https:", "font-src 'self' blob: data:", "media-src 'self' blob: data:",
-  "connect-src 'self' blob: data: https:", "worker-src 'self' blob:", "frame-src 'none'", "object-src 'none'", "base-uri 'self'", "form-action 'none'"
+  "connect-src 'self' blob: data: https: wss:", "worker-src 'self' blob:", "frame-src 'none'", "object-src 'none'", "base-uri 'self'", "form-action 'none'"
 ].join('; ');
 async function serve(req) {
   const u = new URL(req.url);

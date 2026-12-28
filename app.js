@@ -898,6 +898,7 @@ async function importa(files, { abrir = true, meta = null } = {}) {
       await DB.put('livros', livro);
       await DB.put('estado', { id, cap: 0, off: 0, pct: 0, ultimo: 0, destaques: [], favoritos: [], segundos: 0, modo: r.temTexto ? 'livro' : 'orig', pagOrig: 0 });
       if (typeof aplicaPendente === 'function') await aplicaPendente(id).catch(() => { });
+      if (window.Sinc) { const r = removidos(); if (r[id]) { delete r[id]; localStorage.setItem('cabeceira.removidos', JSON.stringify(r)); } sincLivroNovo(); }
       ultimo = id;
       navigator.storage?.persist?.();
     } catch (e) { console.error(e); prep(false); await dialogo({ titulo: 'Não consegui abrir esse livro', texto: `${f.name}: ${e.message || e}` }); }
@@ -1044,7 +1045,7 @@ async function menuLivro(id) {
   if (v === 'baixar') { const a = await DB.get('arquivos', id); if (a) await salvaArquivo(a.blob, l.nome || l.titulo); }
   if (v === 'apagar') {
     const c = await dialogo({ titulo: 'Remover este livro?', texto: `"${l.titulo}" sai da estante junto com ${e?.destaques?.length ? `os ${e.destaques.length} destaques e ` : ''}o progresso de leitura. O arquivo original no seu computador ou celular não é afetado.`, botoes: [{ t: 'Cancelar', v: false }, { t: 'Remover', v: true, perigo: true }] });
-    if (c) { if (lendo) await fechaLivro(); for (const s of ['livros', 'conteudo', 'estado', 'arquivos']) await DB.del(s, id); urlsCapa.delete(id); toast('Livro removido'); mostraEstante(); }
+    if (c) { if (lendo) await fechaLivro(); for (const s of ['livros', 'conteudo', 'estado', 'arquivos']) await DB.del(s, id); urlsCapa.delete(id); if (window.Sinc?.dados()) localStorage.setItem('cabeceira.removidos', JSON.stringify({ ...removidos(), [id]: Date.now() })); toast('Livro removido'); mostraEstante(); }
   }
 }
 

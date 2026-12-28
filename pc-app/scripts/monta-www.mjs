@@ -9,7 +9,7 @@ const app = join(dirname(fileURLToPath(import.meta.url)), '..'), site = join(app
 rmSync(www, { recursive: true, force: true });
 mkdirSync(join(www, 'vendor', 'fonts'), { recursive: true }); mkdirSync(join(www, 'vendor', 'dic')); mkdirSync(cache, { recursive: true });
 
-for (const f of ['estilo.css', 'leitor.js', 'extras.js', 'voz-natural.js', 'icone.svg', 'icone-192.png', 'icone-512.png', 'LICENSE']) cpSync(join(site, f), join(www, f));
+for (const f of ['estilo.css', 'leitor.js', 'extras.js', 'sincronia.js', 'voz-natural.js', 'icone.svg', 'icone-192.png', 'icone-512.png', 'LICENSE']) cpSync(join(site, f), join(www, f));
 for (const p of ['exemplo', 'acervo', 'vendor']) cpSync(join(site, p), join(www, p), { recursive: true });
 cpSync(join(app, 'pc.js'), join(www, 'pc.js'));
 
@@ -42,7 +42,7 @@ for (const p of pacotes) {
 
 let html = html0.replace(reFonte, (_, p, css) => `vendor/fonts/${p}/${css}`);
 html = troca(html, /<link rel="manifest"[^>]*>\s*/, '', 'manifest');
-html = troca(html, '<script src="mais.js"></script>', '<script src="mais.js"></script>\n<script src="pc.js"></script>', 'mais.js');
+html = troca(html, '<script src="sincronia.js"></script>', '<script src="sincronia.js"></script>\n<script src="pc.js"></script>', 'sincronia.js');
 html = troca(html, '</head>', `<style>
 .app-pc .so-web { display: none }
 #pcNova { position: fixed; right: 18px; bottom: 18px; z-index: 90; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--papel, #fffaf0); color: var(--tinta, #2b2620); box-shadow: 0 10px 34px rgba(0,0,0,.28); font-size: 14px }
