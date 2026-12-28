@@ -51,7 +51,7 @@ const Cinema = {
   troca() { conf.cinema = !conf.cinema; salvaConf(); if (conf.cinema) { this.frase(Voz.i); toast('Som da cena ligado: o fundo muda com a história 🎬', 3500); } else { this.para(); toast('Som da cena desligado'); } this.mostra(); },
   async comeca() {
     fechaPaineis(); conf.cinema = true; salvaConf();
-    if (!VN.usando()) { // cinema pede voz natural: usa a que já foi baixada, ou oferece a primeira
+    if (VN.junto && !VN.usando()) { // cinema pede voz natural: usa a que já foi baixada, ou oferece a primeira
       const tem = await Promise.all(VN.vozes.map(v => VN.tem(v.id).then(r => r.ok, () => false))), v = VN.vozes[Math.max(0, tem.indexOf(true))];
       VN.liga(); if (await VN.baixa(v.id)) { conf.voz = 'piper:' + v.id; salvaConf(); }
     }

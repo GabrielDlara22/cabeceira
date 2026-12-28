@@ -296,7 +296,7 @@ const LAME = 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js';
 async function capituloEmMP3() {
   if (L.modo !== 'livro') return;
   if (!VN.usando()) {
-    const ok = await dialogo({ titulo: 'Capítulo em áudio (MP3)', html: `<p>Transforma este capítulo num arquivo MP3 com uma <b>voz natural</b>, para ouvir no carro, no fone ou em qualquer player, mesmo com o app fechado.</p><p class="res">Precisa de uma voz natural baixada (uns 90 MB na primeira vez). Escolha uma:</p>`, botoes: [{ t: 'Cancelar', v: false }, { t: 'Escolher a voz', v: true, pri: true }] });
+    const ok = await dialogo({ titulo: 'Capítulo em áudio (MP3)', html: `<p>Transforma este capítulo num arquivo MP3 com uma <b>voz natural</b>, para ouvir no carro, no fone ou em qualquer player, mesmo com o app fechado.</p><p class="res">${VN.junto ? 'Escolha uma voz natural:' : 'Precisa das vozes naturais baixadas (uns 120 MB, só na primeira vez), e aqui a gravação demora mais que o próprio áudio. Escolha uma:'}</p>`, botoes: [{ t: 'Cancelar', v: false }, { t: 'Escolher a voz', v: true, pri: true }] });
     if (ok) escolhaDeVoz(); return;
   }
   VN.liga(); if (!(await VN.tem(VN.id()).catch(() => ({}))).ok && !await VN.baixa(VN.id())) return;
@@ -311,7 +311,7 @@ async function capituloEmMP3() {
     const btn = document.createElement('button'); btn.className = 'btn'; btn.textContent = 'Cancelar'; btn.style.marginTop = '14px'; btn.onclick = () => { cancelado = true; }; $('.prep-caixa').append(btn);
     for (let i = 0; i < frases.length && !cancelado; i++) {
       const f = frases[i];
-      const r = await VN.pede({ tipo: 'fala', voz: VN.id(), texto: t.slice(f.a, f.b), vel: conf.vozVel, gen: VN.seq });
+      const r = await VN.pede({ tipo: 'fala', voz: VN.id(), texto: t.slice(f.a, f.b), vel: conf.vozVel, gen: VN.seq, lingua: (L.livro?.lang || 'pt').slice(0, 2) });
       if (!enc) enc = new lamejs.Mp3Encoder(1, r.sr, 64);
       // Float32 → Int16, com uma pausa curta entre as frases
       const pausa = Math.round(r.sr * (/[.!?…]["'”»]?$/.test(t.slice(f.a, f.b)) ? .32 : .14));

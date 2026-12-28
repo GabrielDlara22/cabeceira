@@ -67,7 +67,7 @@ A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta pa
 - **Personagens e termos (X-Ray)**: os nomes que mais aparecem e onde aparecem.
 - **Ouça o livro**: leitura em voz alta que grifa a frase e vira as páginas sozinha, com **timer para dormir**.
 - **Capítulo em áudio (MP3)**: grava o capítulo com a voz natural num arquivo MP3, para ouvir no carro, no fone ou em qualquer player.
-- **Voz natural**: vozes feitas por inteligência artificial ([Piper](https://github.com/rhasspy/piper)) que rodam **dentro do aparelho**, soam bem mais humanas e funcionam sem internet depois de baixadas (uns 90 MB na primeira vez). Quatro vozes do Brasil e uma de Portugal.
+- **Voz natural**: Alex, Dora e Santa, vozes feitas por inteligência artificial ([Kokoro](https://huggingface.co/hexgrad/Kokoro-82M)) que rodam **dentro do aparelho**. No programa para Windows e no app Android já vêm junto e funcionam sem internet. No site são baixadas uma vez (uns 120 MB) e podem demorar entre as frases.
 - **Leitura rápida** (uma palavra por vez, com a letra-foco destacada).
 - **Régua de leitura** para não perder a linha.
 - **Sons ambiente**: chuva, tempestade, lareira e mar, gerados no próprio aparelho.
@@ -111,7 +111,7 @@ O APK é compilado pelo próprio GitHub a partir deste código ([veja o processo
 
 Tem tudo o que o site tem, e mais:
 
-- **Funciona sem internet desde a primeira vez**: as bibliotecas, as letras, os 80 clássicos e o leitor de PDF escaneado (OCR) já vêm dentro. Só o dicionário, a Wikipédia e a voz natural (baixada uma vez) usam a internet.
+- **Funciona sem internet desde a primeira vez**: as bibliotecas, as letras, os 80 clássicos e o leitor de PDF escaneado (OCR) já vêm dentro. As vozes naturais também. Só o dicionário e a Wikipédia usam a internet.
 - **"Abrir com Cabeceira"** no botão direito de PDF, EPUB, MOBI, AZW3, FB2, DOCX, TXT e CBZ, sem tomar o lugar do programa que você já usa. O arquivo de backup (`.cabeceira`) abre com dois cliques.
 - **Teclas de mídia** do teclado e do fone controlam a leitura em voz alta.
 - **Lembrete diário**: com ele ligado, a Cabeceira fica perto do relógio e abre escondida junto com o Windows. Desligar o lembrete desfaz isso.
@@ -158,7 +158,7 @@ Nada é enviado para servidor nenhum. Os livros, destaques e o progresso ficam g
 - [fflate](https://github.com/101arrowz/fflate): abre EPUB e CBZ
 - [foliate-js](https://github.com/johnfactotum/foliate-js) (MIT): lê MOBI, AZW3 e FB2
 - [mammoth.js](https://github.com/mwilliamson/mammoth.js) (BSD-2): lê documentos do Word (DOCX)
-- [Piper](https://github.com/rhasspy/piper) e as [vozes Piper](https://huggingface.co/rhasspy/piper-voices) (MIT), [ONNX Runtime Web](https://onnxruntime.ai/) (MIT) e [piper-phonemize](https://github.com/rhasspy/piper-phonemize) em WebAssembly ([build da Diffusion Studio](https://github.com/diffusion-studio/vits-web), com espeak-ng, GPL-3): a voz natural, baixada só quando você escolhe
+- [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0, [versão ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX)), [ONNX Runtime](https://onnxruntime.ai/) (MIT) e [piper-phonemize](https://github.com/rhasspy/piper-phonemize) em WebAssembly ([build da Diffusion Studio](https://github.com/diffusion-studio/vits-web), com [espeak-ng](https://github.com/espeak-ng/espeak-ng), GPL-3): a voz natural
 - [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache-2.0): lê PDFs escaneados
 - [lamejs](https://github.com/zhuker/lamejs) (LGPL-3.0): grava o MP3 do audiolivro
 - [FrequencyWords](https://github.com/hermitdave/FrequencyWords) (CC-BY-SA 4.0) e [pythonprobr/palavras](https://github.com/pythonprobr/palavras): listas de palavras do português, para revisar o OCR e achar as palavras difíceis

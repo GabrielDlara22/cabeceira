@@ -307,39 +307,38 @@ function segmentosDoCap() { // trechos de texto por bloco (parágrafo, título�
 function frasesDoCap() {
   const t = textoCap(L.cap), out = [];
   for (const s of segmentosDoCap()) {
-    const seg = t.slice(s.a, s.b), re = /[^.!?…]+(?:[.!?…]+["'”»)\]]*|$)/g; let m;
-    while ((m = re.exec(seg))) {
-      if (!m[0]) { re.lastIndex++; continue; }
-      let a = s.a + m.index, b = a + m[0].length; while (a < b && /\s/.test(t[a])) a++; while (b > a && /\s/.test(t[b - 1])) b--; if (b - a < 1 || !/[\p{L}\d]/u.test(t.slice(a, b))) continue;
+    for (const [ini, fim] of cortaFrases(t.slice(s.a, s.b))) {
+      let a = s.a + ini, b = s.a + fim; while (a < b && /\s/.test(t[a])) a++; while (b > a && /\s/.test(t[b - 1])) b--; if (b - a < 1 || !/[\p{L}\d]/u.test(t.slice(a, b))) continue;
       while (b - a > 280) { const parte = t.slice(a, a + 260), k = Math.max(parte.lastIndexOf(', '), parte.lastIndexOf('; '), parte.lastIndexOf(' — ')); const corte = k > 80 ? a + k + 1 : a + parte.lastIndexOf(' '); if (corte <= a) break; out.push({ a, b: corte }); a = corte; while (a < b && /\s/.test(t[a])) a++; }
       out.push({ a, b });
     }
   }
   return out;
 }
-/* voz natural: modelos Piper que rodam no próprio aparelho (voz-natural.js, num Worker) */
+/* voz natural: Kokoro, que roda no próprio aparelho (voz-natural.js, num Worker; no PC e no Android, com o motor nativo) */
 const VN = {
-  vozes: [
-    { id: 'pt_BR-faber-medium', n: 'Faber', d: 'Brasil' },
-    { id: 'pt_BR-cadu-medium', n: 'Cadu', d: 'Brasil' },
-    { id: 'pt_BR-jeff-medium', n: 'Jeff', d: 'Brasil' },
-    { id: 'pt_BR-edresson-medium', n: 'Edresson', d: 'Brasil' },
-    { id: 'pt_PT-tugão-medium', n: 'Tugão', d: 'Portugal' }
-  ],
+  motor: d => window.CabeceiraPC?.motorVoz ? CabeceiraPC.motorVoz(d) : MotorVoz(d),
+  get junto() { return !!(window.CabeceiraPC?.motorVoz || window.MotorVoz); }, // no PC e no Android já vem junto e usa o motor nativo; no site precisa baixar e é lenta
+  ritmo: 0, avisou: false, // quantos segundos de fala saem por segundo de cálculo neste aparelho
+  mede(r) { if (!r?.ms) return; const x = r.pcm.length / r.sr / (r.ms / 1000); VN.ritmo = VN.ritmo ? VN.ritmo * .7 + x * .3 : x; if (++VN.falou > 4 && VN.ritmo < 1 && !VN.avisou) { VN.avisou = true; toast('Este aparelho é lento para a voz natural. Se ela travar, toque no nome da voz e escolha uma voz do aparelho', 8000); } },
+  falou: 0,
+  vozes: [{ id: 'kk-pm_alex', n: 'Alex', d: 'homem' }, { id: 'kk-pf_dora', n: 'Dora', d: 'mulher' }, { id: 'kk-pm_santa', n: 'Santa', d: 'homem' }],
   w: null, n: 0, esperas: new Map(), ctx: null, src: null, seq: 0, fila: new Map(),
   usando: () => (conf.voz || '').startsWith('piper:'),
   id: () => conf.voz.slice(6),
   nome: id => VN.vozes.find(v => v.id === (id || VN.id()))?.n || 'natural',
   pede(m, prog) {
-    if (!VN.w) { VN.w = new Worker('voz-natural.js'); VN.w.onmessage = ({ data }) => { const e = VN.esperas.get(data.id); if (!e) return; if (data.prog) return e.prog?.(data.prog); VN.esperas.delete(data.id); data.erro ? e.erro(new Error(data.erro)) : e.ok(data); }; }
+    if (!VN.w) { VN.w = new Worker('voz-natural.js'); VN.w.onmessage = ({ data }) => {
+      if (data.nativo) { const w = VN.w, volta = r => w.postMessage({ tipo: 'nativo', n: data.nativo, ...r }); return VN.motor({ ids: data.ids, estilo: data.estilo, vel: data.vel }).then(volta, err => volta({ erro: String(err?.message || err) })); }
+      const e = VN.esperas.get(data.id); if (!e) return; if (data.prog) return e.prog?.(data.prog); VN.esperas.delete(data.id); data.erro ? e.erro(new Error(data.erro)) : e.ok(data); }; }
     return new Promise((ok, erro) => { const id = ++VN.n; VN.esperas.set(id, { ok, erro, prog }); VN.w.postMessage({ ...m, id }); });
   },
   liga() { try { VN.ctx ||= new AudioContext(); if (VN.ctx.state !== 'running') VN.ctx.resume(); } catch { } }, // precisa ser no toque do usuário
-  audio(i) { // áudio da frase i: sintetiza uma vez e guarda (as próximas vão sendo preparadas antes)
+  audio(i) { // áudio da frase i: sintetiza uma vez e guarda (as cinco próximas vão sendo preparadas antes)
     const f = Voz.frases[i]; if (!f) return Promise.resolve(null);
     const k = `${L.cap}|${i}|${conf.vozVel}|${conf.voz}`; if (VN.fila.has(k)) return VN.fila.get(k);
-    const p = VN.pede({ tipo: 'fala', voz: VN.id(), texto: textoCap(L.cap).slice(f.a, f.b), vel: conf.vozVel, gen: VN.seq });
-    p.then(() => p.ok = true, () => VN.fila.delete(k)); VN.fila.set(k, p);
+    const p = VN.pede({ tipo: 'fala', voz: VN.id(), texto: textoCap(L.cap).slice(f.a, f.b), vel: conf.vozVel, gen: VN.seq, lingua: (L.livro?.lang || 'pt').slice(0, 2) });
+    p.then(r => { p.ok = true; VN.mede(r); }, () => VN.fila.delete(k)); VN.fila.set(k, p);
     if (VN.fila.size > 10) for (const kk of [...VN.fila.keys()].slice(0, VN.fila.size - 10)) VN.fila.delete(kk);
     return p;
   },
@@ -357,17 +356,19 @@ const VN = {
   tem: id => VN.pede({ tipo: 'tem', voz: id }),
   async baixa(id) {
     const t = await VN.tem(id); if (t.ok) return true;
-    const mb = Math.round(63 + (t.motorOk ? 0 : 29));
-    const sim = await dialogo({ titulo: `Baixar a voz natural ${VN.nome(id)}?`, html: `<p>É uma voz feita por inteligência artificial que roda <b>dentro do seu aparelho</b>: soa bem mais humana e funciona sem internet depois de baixada.</p><p>Tamanho: uns <b>${mb} MB</b>, só uma vez. Se estiver no plano de dados, melhor baixar no Wi-Fi.</p>`, botoes: [{ t: 'Agora não', v: false }, { t: 'Baixar', v: true, pri: true }] });
+    const mb = Math.round(t.falta / 1048576);
+    const sim = await dialogo({ titulo: 'Baixar as vozes naturais?', html: `<p>São vozes feitas por inteligência artificial que rodam <b>dentro do seu aparelho</b> e funcionam sem internet depois de baixadas.</p><p>Tamanho: uns <b>${mb} MB</b>, só uma vez, e já vêm as três. Melhor baixar no Wi-Fi.</p><p class="res">Aqui elas podem demorar entre uma frase e outra. No <b>programa para Windows</b> e no <b>app Android</b> elas são mais rápidas e já vêm junto.</p>`, botoes: [{ t: 'Agora não', v: false }, { t: 'Baixar', v: true, pri: true }] });
     if (!sim) return false;
     prep('Baixando a voz natural…', 'Começando…', 0);
     try {
       await VN.pede({ tipo: 'prepara', voz: id }, p => prep('Baixando a voz natural…', `${(p.feito / 1048576).toFixed(0)} de ${(p.total / 1048576).toFixed(0)} MB`, p.total ? p.feito / p.total : null));
-      prep(false); toast(`Voz ${VN.nome(id)} pronta. Funciona sem internet 🎧`, 4000); return true;
+      prep(false); toast('Vozes naturais prontas. Funcionam sem internet 🎧', 4000); return true;
     } catch (e) { prep(false); toast('Não consegui baixar a voz: ' + e.message, 5000); return false; }
   }
 };
 window.VN = VN;
+// vozes de versões antigas (Faber, Cadu…): no PC e no Android viram a nova; no site, volta a voz do aparelho
+const vozAntiga = () => { if ((conf.voz || '').startsWith('piper:') && !VN.vozes.some(v => 'piper:' + v.id === conf.voz)) { conf.voz = VN.junto ? 'piper:' + VN.vozes[0].id : ''; salvaConf(); } };
 function calaVoz() { try { speechSynthesis.cancel(); } catch { } VN.para(); window.Cinema?.apaga(); }
 async function escolheVoz(v) {
   if (v.startsWith('piper:')) { VN.liga(); if (!await VN.baixa(v.slice(6))) return; }
@@ -375,7 +376,9 @@ async function escolheVoz(v) {
 }
 function vozes() { if (!('speechSynthesis' in window)) return []; const v = speechSynthesis.getVoices(), lang = (L.livro?.lang || 'pt').slice(0, 2); const da = v.filter(x => x.lang.toLowerCase().startsWith(lang)); const pont = x => (/natural|neural|online|premium|enhanced/i.test(x.name) ? 4 : 0) + (/google/i.test(x.name) ? 2 : 0) + (/br/i.test(x.lang) ? 1 : 0); return da.sort((a, b) => pont(b) - pont(a)); }
 async function iniciaVoz(off) {
-  if (L.modo !== 'livro') { toast('A leitura em voz alta funciona no modo livro'); return; }
+  vozAntiga(); if (L.modo !== 'livro') { toast('A leitura em voz alta funciona no modo livro'); return; }
+  // no PC e no Android, a primeira leitura já começa com a voz natural
+  if (VN.junto && !conf.voz && !localStorage.getItem('cabeceira.vozNova')) { conf.voz = 'piper:' + VN.vozes[0].id; salvaConf(); } try { localStorage.setItem('cabeceira.vozNova', '1'); } catch { }
   if (VN.usando()) { VN.liga(); if (!(await VN.tem(VN.id()).catch(() => ({}))).ok && !await VN.baixa(VN.id())) { conf.voz = ''; salvaConf(); } }
   if (!VN.usando()) {
     if (!('speechSynthesis' in window)) { toast('Seu navegador não tem leitura em voz alta'); return; }
@@ -398,7 +401,7 @@ function falaFrase() {
     const meu = VN.seq, i = Voz.i; Voz.u = null; segue();
     VN.toca(i).then(ok => { if (!ok || meu !== VN.seq || !Voz.ativo || Voz.pausado || Voz.i !== i) return; Voz.i++; if (Sono.acabou()) { pararVoz(); Sono.dorme(); return; } falaFrase(); })
       .catch(e => { if (/cancelado/.test(e.message) || meu !== VN.seq) return; toast('A voz natural falhou, usando a voz do aparelho', 4000); console.warn(e); conf.voz = ''; salvaConf(); atualizaVozUI(); falaFrase(); });
-    for (let k = 1; k <= 3; k++) VN.audio(i + k).catch(() => { });
+    for (let k = 1; k <= 5; k++) VN.audio(i + k).catch(() => { });
     return;
   }
   try { speechSynthesis.cancel(); } catch { }
@@ -423,15 +426,15 @@ $('#vzPara').onclick = pararVoz;
 $('#vzMenos').onclick = () => { conf.vozVel = Math.max(.5, +(conf.vozVel - .1).toFixed(1)); salvaConf(); atualizaVozUI(); if (!Voz.pausado) falaFrase(); };
 $('#vzMais').onclick = () => { conf.vozVel = Math.min(3, +(conf.vozVel + .1).toFixed(1)); salvaConf(); atualizaVozUI(); if (!Voz.pausado) falaFrase(); };
 async function escolhaDeVoz() {
-  const vs = vozes(), tem = await Promise.all(VN.vozes.map(v => VN.tem(v.id).then(r => r.ok, () => false)));
-  const nat = VN.vozes.map((v, k) => `<button data-v="piper:${v.id}" class="${conf.voz === 'piper:' + v.id ? 'on' : ''}">${v.n}<small>${v.d} · ${tem[k] ? 'baixada' : 'baixar ~63 MB'}</small>${tem[k] ? `<span class="vz-apaga" data-apaga="${v.id}" title="Apagar do aparelho" role="button" aria-label="Apagar a voz ${v.n}">✕</span>` : ''}</button>`).join('');
+  vozAntiga(); const vs = vozes(), st = await VN.tem(VN.vozes[0].id).catch(() => ({})), mbN = Math.round((st.falta || 0) / 1048576);
+  const nat = VN.vozes.map(v => `<button data-v="piper:${v.id}" class="${conf.voz === 'piper:' + v.id ? 'on' : ''}">${v.n}<small>${v.d} · ${st.embutida ? 'já vem no programa' : st.ok ? 'baixada' : `baixar ~${mbN} MB`}</small>${st.ok && !st.embutida ? `<span class="vz-apaga" data-apaga="${v.id}" title="Apagar do aparelho" role="button" aria-label="Apagar a voz ${v.n}">✕</span>` : ''}</button>`).join('');
   const sis = vs.slice(0, 14).map(x => `<button data-v="${esc(x.name)}" class="${x.name === conf.voz ? 'on' : ''}">${esc(x.name)}<small>${esc(x.lang)}</small></button>`).join('');
-  await dialogo({ titulo: 'Escolha a voz', html: `<div class="rot">Vozes naturais <span class="selo-voz">NOVO</span></div><p class="vz-expl">Feitas por inteligência artificial e rodando dentro do aparelho: soam bem mais humanas e funcionam sem internet. Baixa uma vez.</p><div class="fontes vz-lista">${nat}</div>${sis ? `<div class="rot" style="margin-top:16px">Vozes do aparelho</div><div class="fontes vz-lista">${sis}</div>` : ''}`, botoes: [{ t: 'Fechar', v: false }] });
+  await dialogo({ titulo: 'Escolha a voz', html: `<div class="rot">Vozes naturais <span class="selo-voz">NOVO</span></div><p class="vz-expl">Feitas por inteligência artificial e rodando dentro do aparelho: funcionam sem internet.${VN.junto ? '' : ' Baixa uma vez.'}${VN.ritmo ? ` Velocidade neste aparelho: ${VN.ritmo.toFixed(1).replace('.', ',')}×${VN.ritmo < 1 ? ' (abaixo de 1× ela trava)' : ''}.` : ''}</p><div class="fontes vz-lista">${nat}</div>${sis ? `<div class="rot" style="margin-top:16px">Vozes do aparelho</div><div class="fontes vz-lista">${sis}</div>` : ''}`, botoes: [{ t: 'Fechar', v: false }] });
 }
 $('.vz-info').onclick = escolhaDeVoz;
 $('#dlg').addEventListener('click', async e => {
   const a = e.target.closest('[data-apaga]');
-  if (a) { e.stopPropagation(); const id = a.dataset.apaga; $('#dlg').close(); if (conf.voz === 'piper:' + id) { if (Voz.ativo) calaVoz(); conf.voz = ''; salvaConf(); } await VN.pede({ tipo: 'apaga', voz: id }); toast(`Voz ${VN.nome(id)} apagada do aparelho`); if (Voz.ativo) { atualizaVozUI(); if (!Voz.pausado) falaFrase(); } return; }
+  if (a) { e.stopPropagation(); const id = a.dataset.apaga; $('#dlg').close(); if (VN.usando()) { if (Voz.ativo) calaVoz(); conf.voz = ''; salvaConf(); } await VN.pede({ tipo: 'apaga', voz: id }); toast('Vozes naturais apagadas do aparelho'); if (Voz.ativo) { atualizaVozUI(); if (!Voz.pausado) falaFrase(); } return; }
   const b = e.target.closest('[data-v]'); if (b) { $('#dlg').close(); await escolheVoz(b.dataset.v); if (Voz.ativo) atualizaVozUI(); }
 });
 

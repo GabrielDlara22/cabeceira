@@ -19,7 +19,8 @@
     "exe": "npm run monta && electron-builder --win --publish never"
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "onnxruntime-node": "1.31.1"
   },
   "devDependencies": {
     "@fontsource-variable/eb-garamond": "^5.3.1",
@@ -57,8 +58,13 @@
     "files": [
       "principal.js",
       "ponte.js",
+      "motor-voz.js",
       "www/**/*",
-      "package.json"
+      "package.json",
+      "!node_modules/onnxruntime-node/bin/**/{darwin,linux}/**",
+      "!node_modules/onnxruntime-node/bin/**/win32/arm64/**",
+      "!node_modules/onnxruntime-node/bin/**/{dxcompiler,dxil}.dll",
+      "!node_modules/onnxruntime-web/**"
     ],
     "electronLanguages": [
       "pt-BR",

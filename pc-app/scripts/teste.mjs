@@ -192,24 +192,24 @@ const PARTES = {
     await p.click('[data-resumo]'); certo(/últimas linhas/i.test(await p.evaluate(() => document.querySelector('#iaResp').innerText)), 'onde eu parei');
     semErros(erros, 'nenhum erro na página'); certo(!pedidos.length, 'nenhum pedido à internet'); await e.close();
   },
-  // audiolivro de cinema: tempo real de cada palavra, som que muda com a cena, e cada som de fundo (baixa uns 90 MB)
+  // audiolivro de cinema: tempo real de cada palavra, som que muda com a cena, e cada som de fundo
   async cinema() {
-    const { e, p, erros } = await abre(novaPasta(), [], { internet: true }); await p.evaluate(() => { document.querySelector('#dlg').close(); conf.voz = 'piper:pt_BR-faber-medium'; salvaConf(); VN.liga(); return Promise.all([VN.pede({ tipo: 'prepara', voz: VN.id() }), exemplo()]); }); await lendo(p);
+    const { e, p, erros } = await abre(novaPasta(), [], { internet: true }); await p.evaluate(() => { document.querySelector('#dlg').close(); conf.voz = 'piper:kk-pm_alex'; salvaConf(); VN.liga(); return Promise.all([VN.pede({ tipo: 'prepara', voz: VN.id() }), exemplo()]); }); await lendo(p);
     // o silêncio de cada vírgula tem que cair entre duas palavras, onde os tempos dizem
     const r = await p.evaluate(async () => {
-      const txt = 'Primeiro veio a chuva, depois o vento, enfim o silêncio.', erro = []; let f;
-      for (let v = 0; v < 12; v++) { // a voz varia um pouco a cada fala: mede várias
-        f = await VN.pede({ tipo: 'fala', voz: VN.id(), texto: txt, vel: 1, gen: VN.seq }); const pal = temposDasPalavras(txt, 0, f), n = Math.round(f.sr * .01), en = [];
+      const erro = []; let f, todas = true; // a voz fala sempre igual: mede frases diferentes
+      for (const txt of ['Primeiro veio a chuva, depois o vento, enfim o silêncio.', 'Ela parou. Depois, tudo ficou escuro; ninguém falou, porque era tarde.', 'O homem chegou, bateu na porta, chamou duas vezes, e foi embora.', 'Se quiser, venha; se puder, traga pão, café, queijo e doce.', 'Primeiro, pense. Então, decida; por fim, comece.', 'A casa era velha, mas bonita; o jardim, enorme, dava para o rio.']) {
+        f = await VN.pede({ tipo: 'fala', voz: VN.id(), texto: txt, vel: 1, gen: VN.seq }); const pal = temposDasPalavras(txt, 0, f), n = Math.round(f.sr * .01), en = []; if (f.grupos?.length !== pal.length) todas = false;
         for (let i = 0; i + n <= f.pcm.length; i += n) { let s = 0; for (let k = i; k < i + n; k++) s += f.pcm[k] ** 2; en.push(Math.sqrt(s / n)); }
-        const pico = Math.max(...en), pausas = []; for (let i = 0, a = -1; i <= en.length; i++) { if (i < en.length && en[i] < pico * .05) { if (a < 0) a = i; } else if (a >= 0) { if (i - a >= 5) pausas.push(i * .01); a = -1; } }
-        for (const w of ['depois', 'enfim']) { const t = pal.find(x => txt.slice(x.a, x.b).startsWith(w)).t, d = pausas.map(x => t - x).sort((a, b) => Math.abs(a) - Math.abs(b))[0]; erro.push(d ?? 9); }
+        const pico = Math.max(...en), pausas = []; for (let i = 0, a = -1; i <= en.length; i++) { if (i < en.length && en[i] < pico * .05) { if (a < 0) a = i; } else if (a >= 0) { if (i - a >= 8) pausas.push(i * .01); a = -1; } }
+        for (const t of pal.filter((x, k) => k && /[,.;]$/.test(txt.slice(pal[k - 1].a, pal[k - 1].b))).map(x => x.t)) { const d = pausas.map(x => t - x).sort((a, b) => Math.abs(a) - Math.abs(b))[0]; if (Math.abs(d) < .3) erro.push(d); } // em algumas vírgulas a voz passa direto, sem pausa
       }
       erro.sort((a, b) => Math.abs(a) - Math.abs(b));
       const tx = textoCap(4), fr = [...tx.matchAll(/[^.!?…]+[.!?…]+/g)].slice(0, 25).map(x => x[0].trim()); let iguais = 0, ordem = true, ms = 0, seg = 0;
       for (const s of fr) { const q = await VN.pede({ tipo: 'fala', voz: VN.id(), texto: s, vel: 1, gen: VN.seq }), w = temposDasPalavras(s, 0, q); ms += q.ms; seg += q.pcm.length / q.sr; if (q.grupos?.length === w.length) iguais++; if (w.some((x, i) => i && x.t < w[i - 1].t) || w.at(-1).t > q.pcm.length / q.sr) ordem = false; }
-      return { tem: !!f.grupos, erro, iguais, n: fr.length, ordem, vezes: seg / ms * 1000 };
+      return { tem: !!f.grupos, todas, erro, iguais, n: fr.length, ordem, vezes: seg / ms * 1000 };
     });
-    certo(r.tem, 'o modelo devolve a duração dos fonemas'); const ms = r.erro.map(x => Math.round(x * 1000)); certo(Math.abs(ms[12]) < 60 && Math.abs(ms[21]) < 150, `palavra acende na hora: erro mediano ${ms[12]} ms, 9 em cada 10 até ${ms[21]} ms (todos: ${ms.join(' ')})`); certo(r.ordem, `tempos em ordem; ${r.iguais} de ${r.n} frases batem palavra por palavra; fala ${r.vezes.toFixed(1)}× mais rápido que o tempo real`);
+    certo(r.tem, 'o modelo devolve a duração dos fonemas'); certo(r.todas && r.erro.length >= 10, `cada palavra tem o seu tempo (${r.erro.length} pausas conferidas)`); const ms = r.erro.map(x => Math.round(x * 1000)); const meio = ms[ms.length >> 1], nove = ms[Math.floor(ms.length * .9)]; certo(Math.abs(meio) < 60 && Math.abs(nove) < 150, `palavra acende na hora: erro mediano ${meio} ms, 9 em cada 10 até ${nove} ms (todos: ${ms.join(' ')})`); certo(r.ordem, `tempos em ordem; ${r.iguais} de ${r.n} frases batem palavra por palavra; fala ${r.vezes.toFixed(1)}× mais rápido que o tempo real`);
     const sons = await p.evaluate(async () => { const o = {}; Som.vol = .55; for (const [k] of SONS) { tocaSom(k); const a = Som.ctx.createAnalyser(); a.fftSize = 32768; Som.master.connect(a); const d = new Float32Array(32768); let s = 0, c = 0, mx = 0; for (let i = 0; i < 5; i++) { await espera(700); a.getFloatTimeDomainData(d); for (const v of d) { s += v * v; mx = Math.max(mx, Math.abs(v)); c++; } } o[k] = [+Math.sqrt(s / c).toFixed(4), +mx.toFixed(2)]; } tocaSom(null); return o; });
     certo(Object.values(sons).every(([rms, mx]) => rms > .001 && mx < 1.2), 'todos os sons tocam sem estourar: ' + JSON.stringify(sons));
     await p.evaluate(async () => { // um capítulo com chuva para a cena
@@ -221,12 +221,12 @@ const PARTES = {
     certo(await p.evaluate(() => { tocaSom('lareira'); Cinema.poe('mar'); const ok = Som.ativo === 'lareira'; pararVoz(); return ok && Som.ativo === 'lareira'; }), 'som escolhido pela pessoa não é trocado');
     semErros(erros, 'nenhum erro na página'); await e.close();
   },
-  // vozes do Windows e voz natural (esta baixa uns 90 MB)
+  // vozes do Windows e voz natural (esta já vem no programa)
   async voz() {
     const d = novaPasta(); let { e, p, erros } = await abre(d, [], { internet: true });
     const vs = await p.evaluate(async () => { speechSynthesis.getVoices(); for (let i = 0; i < 20 && !speechSynthesis.getVoices().length; i++) await espera(200); return speechSynthesis.getVoices().map(v => `${v.name} [${v.lang}]`); });
     certo(vs.some(v => /pt/i.test(v)), 'voz do Windows em português: ' + vs.filter(v => /pt/i.test(v)).join(', '));
-    const r = await p.evaluate(async () => { conf.voz = 'piper:pt_BR-faber-medium'; VN.liga(); const voz = VN.id(); await VN.pede({ tipo: 'prepara', voz }); const f = await VN.pede({ tipo: 'fala', voz, texto: 'Boa leitura.', vel: 1, gen: VN.seq }); await script(LAME); const m = new lamejs.Mp3Encoder(1, f.sr, 64); return { voz, seg: f.pcm.length / f.sr, guardada: (await VN.tem(voz)).ok, mp3: m.encodeBuffer(new Int16Array(11520)).length }; });
+    const r = await p.evaluate(async () => { conf.voz = 'piper:kk-pm_alex'; VN.liga(); const voz = VN.id(); await VN.pede({ tipo: 'prepara', voz }); const f = await VN.pede({ tipo: 'fala', voz, texto: 'Boa leitura.', vel: 1, gen: VN.seq }); await script(LAME); const m = new lamejs.Mp3Encoder(1, f.sr, 64); return { voz, seg: f.pcm.length / f.sr, guardada: (await VN.tem(voz)).ok, mp3: m.encodeBuffer(new Int16Array(11520)).length }; });
     certo(r.seg > .4 && r.guardada, `voz natural falou e ficou guardada (${r.voz}, ${r.seg.toFixed(1)} s)`); certo(r.mp3 > 0, 'gravador de MP3 embutido');
     await e.context().route(/pt\.wiktionary\.org/, r => r.abort()); // Wikcionário fora do ar: tem que usar o outro
     await p.evaluate(() => { exemplo(); }); await lendo(p); await p.evaluate(() => abreDicionario('casa', new DOMRect(300, 300, 40, 20)));

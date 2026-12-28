@@ -1,6 +1,6 @@
 // Cabeceira: funciona sem internet depois da primeira visita
-const VERSAO = 'cabeceira-v12';
-const APP = ['./', 'index.html', 'estilo.css', 'app.js', 'revisor.js', 'leitor.js', 'extras.js', 'mais.js', 'cinema.js', 'ia.js', 'sincronia.js', 'estante3d.mjs', 'vendor/estante3d/three.mjs', 'vendor/sincronia/sincronia.mjs', 'formatos.js', 'vendor/foliate/mobi.js', 'vendor/foliate/fb2.js', 'voz-natural.js', 'icone.svg', 'icone-192.png', 'icone-512.png', 'manifest.webmanifest', 'acervo/catalogo.json'];
+const VERSAO = 'cabeceira-v13';
+const APP = ['./', 'index.html', 'estilo.css', 'app.js', 'revisor.js', 'leitor.js', 'extras.js', 'mais.js', 'fala.js', 'cinema.js', 'ia.js', 'sincronia.js', 'estante3d.mjs', 'vendor/estante3d/three.mjs', 'vendor/sincronia/sincronia.mjs', 'formatos.js', 'vendor/foliate/mobi.js', 'vendor/foliate/fb2.js', 'voz-natural.js', 'icone.svg', 'icone-192.png', 'icone-512.png', 'manifest.webmanifest', 'acervo/catalogo.json'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSAO).then(c => c.addAll(APP.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO && k !== 'cabeceira-cdn' && k !== 'cabeceira-voz-natural' && k !== 'cabeceira-dic').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

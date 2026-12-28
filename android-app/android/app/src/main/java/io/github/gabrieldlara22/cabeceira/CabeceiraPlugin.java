@@ -22,6 +22,7 @@ import androidx.core.content.IntentCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Logger;
 import com.getcapacitor.Plugin;
@@ -33,6 +34,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Ponte da Cabeceira com o Android: "Abrir com", salvar, compartilhar, tela acesa, tela cheia e cor das barras. */
 @CapacitorPlugin(name = "Cabeceira")
@@ -86,6 +89,38 @@ public class CabeceiraPlugin extends Plugin {
             Logger.error("Cabeceira", "Serviço de voz", e);
             call.reject(e.getMessage() == null ? "erro no serviço de voz" : e.getMessage());
         }
+    }
+
+    /* ---------- voz natural (MotorVoz) ---------- */
+
+    private final ExecutorService filaVoz = Executors.newSingleThreadExecutor();
+
+    @PluginMethod
+    public void motorVoz(PluginCall call) {
+        filaVoz.execute(() -> {
+            try {
+                JSArray ids = call.getArray("ids"), estilo = call.getArray("estilo");
+                JSObject r = new JSObject();
+                if (ids == null || estilo == null) {
+                    MotorVoz.abre(getContext());
+                    call.resolve(r);
+                    return;
+                }
+                long[] a = new long[ids.length()];
+                for (int i = 0; i < a.length; i++) a[i] = ids.getLong(i);
+                float[] e = new float[estilo.length()];
+                for (int i = 0; i < e.length; i++) e[i] = (float) estilo.getDouble(i);
+                MotorVoz.Som s = MotorVoz.fala(getContext(), a, e, call.getDouble("vel", 1.0).floatValue());
+                JSArray dur = new JSArray();
+                for (float d : s.dur) dur.put((double) d);
+                r.put("pcm", s.pcm);
+                r.put("dur", dur);
+                call.resolve(r);
+            } catch (Throwable e) { // inclui falta de memória e biblioteca que não carregou
+                Logger.error("Cabeceira", "Voz natural", e);
+                call.reject(e.getMessage() == null ? "erro na voz natural" : e.getMessage());
+            }
+        });
     }
 
     void controleVoz(String acao) {

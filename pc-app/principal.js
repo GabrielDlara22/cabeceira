@@ -4,7 +4,7 @@
    Mostra o mesmo site, com tudo embutido, e cuida do que é do Windows:
    janela, "Abrir com", salvar arquivo, lembrete, teclas de mídia e atualização.
    ========================================================= */
-const { app, BrowserWindow, protocol, ipcMain, dialog, shell, Menu, Tray, Notification, globalShortcut, powerSaveBlocker, nativeTheme, screen, session } = require('electron');
+const { app, BrowserWindow, protocol, ipcMain, utilityProcess, dialog, shell, Menu, Tray, Notification, globalShortcut, powerSaveBlocker, nativeTheme, screen, session } = require('electron');
 const fs = require('node:fs'), path = require('node:path');
 
 const WWW = path.join(__dirname, 'www'), ORIGEM = 'app://cabeceira';
@@ -23,6 +23,7 @@ else if (PASTA_PORTATIL) {
   try { fs.mkdirSync(p, { recursive: true }); fs.accessSync(p, fs.constants.W_OK); app.setPath('userData', p); } catch { /* pasta protegida: usa o lugar padrão */ }
 }
 
+app.commandLine.appendSwitch('enable-features', 'SharedArrayBuffer'); // vários núcleos para a voz, se o motor nativo falhar
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } }]);
 
 const unica = app.requestSingleInstanceLock();
@@ -175,6 +176,23 @@ function teclasDeMidia(liga) {
 }
 recebe('voz', teclasDeMidia);
 
+/* ---------------- voz natural ----------------
+   O cálculo fica num processo à parte (motor-voz.js), que é encerrado depois de uns minutos sem uso. */
+let motor = null, nMotor = 0, folga = null; const falas = new Map();
+function ligaMotor() {
+  if (motor) return motor;
+  const m = motor = utilityProcess.fork(path.join(__dirname, 'motor-voz.js'), [], { serviceName: 'Cabeceira voz' });
+  m.on('message', r => { const f = falas.get(r.id); falas.delete(r.id); f?.(r); });
+  m.on('exit', () => { if (motor === m) motor = null; for (const f of falas.values()) f({ erro: 'o motor da voz fechou' }); falas.clear(); });
+  return m;
+}
+ipcMain.handle('motorVoz', (e, d) => {
+  if (!daPagina(e)) return { erro: 'recusado' };
+  const m = {}; if (d?.ids) { m.ids = Array.from(d.ids, Number); m.estilo = Float32Array.from(d.estilo || []); m.vel = Math.max(.5, Math.min(3, +d.vel || 1)); if (m.ids.length > 512 || m.estilo.length !== 256 || m.ids.some(x => !Number.isInteger(x) || x < 0 || x > 177)) return { erro: 'pedido inválido' }; }
+  clearTimeout(folga); folga = setTimeout(() => { if (!falas.size) motor?.kill(); }, 5 * 60e3);
+  return new Promise(ok => { m.id = ++nMotor; falas.set(m.id, ok); ligaMotor().postMessage(m); });
+});
+
 /* ---------------- lembrete diário ----------------
    Com o lembrete ligado, fechar a janela deixa só um ícone perto do relógio, e o programa
    instalado abre escondido junto com o Windows. Desligar o lembrete desfaz as duas coisas. */
@@ -238,7 +256,7 @@ if (unica) {
   app.on('second-instance', (_, args, pasta) => { fila.push(...livrosDe(args, pasta)); if (args.includes('--escondido')) return; abreJanela(); mandaArquivos(); });
   app.on('window-all-closed', () => { if (!atualizando && (saindo || !comLembrete())) app.quit(); });
   app.on('before-quit', () => { saindo = true; });
-  app.on('will-quit', () => globalShortcut.unregisterAll());
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); motor?.kill(); });
   Menu.setApplicationMenu(null);
   app.whenReady().then(() => {
     protocol.handle('app', serve);

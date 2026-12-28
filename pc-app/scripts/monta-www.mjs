@@ -1,15 +1,16 @@
 // Monta a pasta www/ do programa para Windows a partir do site (raiz do repositório).
 // Tudo o que o site baixa da internet vai junto: bibliotecas, letras, acervo, OCR e listas de palavras.
-// Só a voz natural (uns 90 MB) continua sendo baixada quando a pessoa escolhe.
+// As vozes naturais (uns 125 MB) também vão, conferidas pela impressão digital (SHA-256).
 import { cpSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { poeVoz } from './voz.mjs';
 
 const app = join(dirname(fileURLToPath(import.meta.url)), '..'), site = join(app, '..'), www = join(app, 'www'), nm = join(app, 'node_modules'), cache = join(app, '.cache');
 rmSync(www, { recursive: true, force: true });
 mkdirSync(join(www, 'vendor', 'fonts'), { recursive: true }); mkdirSync(join(www, 'vendor', 'dic')); mkdirSync(cache, { recursive: true });
 
-for (const f of ['estilo.css', 'leitor.js', 'extras.js', 'cinema.js', 'ia.js', 'sincronia.js', 'estante3d.mjs', 'voz-natural.js', 'icone.svg', 'icone-192.png', 'icone-512.png', 'LICENSE']) cpSync(join(site, f), join(www, f));
+for (const f of ['estilo.css', 'leitor.js', 'extras.js', 'fala.js', 'cinema.js', 'ia.js', 'sincronia.js', 'estante3d.mjs', 'voz-natural.js', 'icone.svg', 'icone-192.png', 'icone-512.png', 'LICENSE']) cpSync(join(site, f), join(www, f));
 for (const p of ['exemplo', 'acervo', 'vendor']) cpSync(join(site, p), join(www, p), { recursive: true });
 cpSync(join(app, 'pc.js'), join(www, 'pc.js'));
 
@@ -77,5 +78,7 @@ const antes = rev.split('{ logger: () => { } }').length - 1; if (antes !== 2) th
 rev = rev.replaceAll('{ logger: () => { } }', "{ logger: () => { }, workerBlobURL: false, cacheMethod: 'none', workerPath: new URL('vendor/tess/worker.js', location.href).href, corePath: new URL('vendor/tess/tesseract-core-simd-lstm.wasm.js', location.href).href, langPath: new URL('vendor/tess', location.href).href }");
 rev = troca(rev, 'baixa o leitor de texto uma vez (~12 MB)', 'só um instante', 'aviso do OCR');
 grava('revisor.js', rev);
+
+await poeVoz(www, cache);
 
 console.log('www/ pronta:', pacotes.size, 'pacotes de letra');

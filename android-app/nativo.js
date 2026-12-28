@@ -68,11 +68,17 @@
   };
   Object.defineProperty(window, 'speechSynthesis', { value: voz, configurable: true });
   window.SpeechSynthesisUtterance = Fala;
+  // voz natural: o cálculo roda no motor nativo do Android (MotorVoz.java)
+  window.MotorVoz = async ({ ids, estilo, vel }) => {
+    const r = await N.motorVoz(ids ? { ids: Array.from(ids), estilo: Array.from(estilo), vel } : {}); if (!ids) return {};
+    const b = atob(r.pcm), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+    return { pcm: Float32Array.from(new Int16Array(u.buffer), v => v / 32768), dur: r.dur };
+  };
   // se não tiver voz em português, oferece instalar
   const iniciaVozOrig = window.iniciaVoz;
   window.iniciaVoz = async off => {
     if (!vozesN.length) await carregaVozes();
-    if (!vozesN.length) { toast('Instale uma voz em Configurações › Acessibilidade › Texto para fala'); TTS.openInstall?.().catch(() => { }); return; }
+    if (!vozesN.length && !VN.usando() && localStorage.getItem('cabeceira.vozNova')) { toast('Instale uma voz em Configurações › Acessibilidade › Texto para fala'); TTS.openInstall?.().catch(() => { }); return; }
     return iniciaVozOrig(off);
   };
 
