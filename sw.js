@@ -1,8 +1,8 @@
 // Cabeceira: funciona sem internet depois da primeira visita
-const VERSAO = 'cabeceira-v6';
-const APP = ['./', 'index.html', 'estilo.css', 'app.js', 'revisor.js', 'leitor.js', 'extras.js', 'voz-natural.js', 'icone.svg', 'icone-192.png', 'icone-512.png', 'manifest.webmanifest', 'acervo/catalogo.json'];
+const VERSAO = 'cabeceira-v7';
+const APP = ['./', 'index.html', 'estilo.css', 'app.js', 'revisor.js', 'leitor.js', 'extras.js', 'mais.js', 'voz-natural.js', 'icone.svg', 'icone-192.png', 'icone-512.png', 'manifest.webmanifest', 'acervo/catalogo.json'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSAO).then(c => c.addAll(APP)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO && k !== 'cabeceira-cdn' && k !== 'cabeceira-voz-natural').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO && k !== 'cabeceira-cdn' && k !== 'cabeceira-voz-natural' && k !== 'cabeceira-dic').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET') return;

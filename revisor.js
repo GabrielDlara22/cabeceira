@@ -191,6 +191,50 @@ function criaRevisor(lex) {
   return { revisaTexto, ilegivel, nota, trechoIlegivel, ehPalavra, plausivel, log };
 }
 
+// PDF escaneado (só fotos das páginas): lê cada página com o Tesseract e devolve no mesmo formato
+// que lePaginaPDF (palavras com posição e tamanho), para o resto da montagem do livro funcionar igual
+async function ocrPaginas(doc, N, lang, prog) {
+  await script(REVISOR.tesseract);
+  const nW = Math.max(1, Math.min(4, Math.floor((navigator.hardwareConcurrency || 2) / 2)));
+  prog('Preparando a leitura das páginas…', 'baixa o leitor de texto uma vez (~12 MB)', .02);
+  const ws = await Promise.all(Array.from({ length: nW }, () => Tesseract.createWorker(lang === 'en' ? 'eng' : 'por', 1, { logger: () => { } })));
+  const pags = new Array(N), t0 = Date.now(); let prox = 1, feitas = 0;
+  const roda = async w => {
+    while (prox <= N) {
+      const i = prox++;
+      try { pags[i - 1] = await ocrPagina(doc, i, w); } catch (e) { console.warn('OCR página', i, e); pags[i - 1] = { w: 600, h: 800, itens: [], imgs: [], chars: 0 }; }
+      feitas++;
+      const falta = (Date.now() - t0) / feitas * (N - feitas) / 60000;
+      prog('Lendo as páginas escaneadas…', `página ${feitas} de ${N}${feitas >= 3 && N - feitas > 0 ? ` · falta uns ${fmtMin(falta)}` : ''}`, .03 + feitas / N * .69);
+    }
+  };
+  try { await Promise.all(ws.map(roda)); } finally { ws.forEach(w => w.terminate().catch?.(() => { })); }
+  // o tamanho da letra medido varia um pouco de linha para linha: o que for perto do tamanho mais comum vira ele
+  const tams = pags.flatMap(p => p.itens.map(i => i.size)).sort((a, b) => a - b), med = tams[Math.floor(tams.length / 2)] || 10;
+  for (const p of pags) for (const it of p.itens) if (Math.abs(it.size - med) < med * .2) it.size = med;
+  return pags;
+}
+async function ocrPagina(doc, i, w) {
+  const pg = await doc.getPage(i), vp1 = pg.getViewport({ scale: 1 });
+  const esc = Math.min(3.5, 2200 / Math.max(vp1.width, vp1.height)), vp = pg.getViewport({ scale: esc });
+  const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  await pg.render({ canvasContext: g, viewport: vp }).promise; pg.cleanup();
+  const { data: d } = await w.recognize(c, {}, { blocks: true, text: true });
+  c.width = c.height = 0;
+  const linhas = d.lines?.length ? d.lines : (d.blocks || []).flatMap(b => (b.paragraphs || []).flatMap(p => p.lines || []));
+  const itens = []; let k = 0;
+  for (const l of linhas) {
+    const pal = (l.words || []).filter(p => p.text?.trim());
+    if (!pal.length || (l.confidence < 35 && pal.length < 3)) continue;
+    const bl = l.baseline, y = (bl && isFinite(bl.y0) ? (bl.y0 + bl.y1) / 2 : l.bbox.y1) / esc;
+    const alt = l.rowAttributes?.row_height || (l.bbox.y1 - l.bbox.y0) / 1.2;
+    const size = Math.max(4, alt / esc * .82);
+    pal.forEach((p, j) => itens.push({ k: k++, x: p.bbox.x0 / esc, y, x2: p.bbox.x1 / esc, size, str: p.text + (j < pal.length - 1 ? ' ' : ''), b: false, i: false, eol: j === pal.length - 1 }));
+  }
+  return { w: vp1.width, h: vp1.height, itens, imgs: [], chars: itens.reduce((s, x) => s + x.str.trim().length, 0), ocr: true };
+}
+
 // lê de novo uma faixa da página (linha ilegível) com o Tesseract
 let _tess = null;
 async function ocrFaixas(doc, faixas, lang, prog) {

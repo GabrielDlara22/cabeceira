@@ -592,3 +592,45 @@ dialog textarea:focus { border-color: var(--acento) }
   .fileira-livros { grid-auto-columns: 104px; gap: 14px }
   .acv-det { grid-template-columns: 76px 1fr; gap: 14px }
 }
+/* ---------- estantes ---------- */
+.estantes { display: flex; gap: 6px; flex-wrap: wrap; margin: -4px 0 16px }
+.estantes button { border: 1px solid var(--linha); background: color-mix(in srgb, var(--papel) 70%, transparent); color: var(--tinta2); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 550; display: inline-flex; gap: 6px; align-items: center; transition: background .15s, color .15s, border-color .15s }
+.estantes button small { font-size: 11px; opacity: .7; font-variant-numeric: tabular-nums }
+.estantes button.on { background: var(--tinta); color: var(--papel); border-color: var(--tinta) }
+.estantes button[data-estnova] { border-style: dashed; background: none }
+.estantes button:hover:not(.on) { border-color: var(--tinta2); color: var(--tinta) }
+.est-vazia { grid-column: 1 / -1; color: var(--tinta2); font-size: 14px; padding: 24px 0 }
+.rot-est { font-size: 12px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--tinta2); margin: 14px 0 8px }
+.est-chips { display: flex; flex-wrap: wrap; gap: 6px }
+.est-chips button { border: 1px solid var(--linha); background: none; color: var(--tinta); border-radius: 999px; padding: 6px 12px; font-size: 13px }
+.est-chips button.on { background: var(--acento); border-color: var(--acento); color: #fff }
+
+/* ---------- backup ---------- */
+.chk { display: flex; gap: 10px; align-items: center; font-size: 14px; margin: 12px 0; cursor: pointer }
+.chk input { width: 18px; height: 18px; accent-color: var(--acento) }
+
+/* ---------- vocabulário ---------- */
+::highlight(dificil) { text-decoration: underline dotted color-mix(in srgb, var(--acento) 75%, transparent); text-decoration-thickness: 2px; text-underline-offset: 3px }
+.vc-lista { max-height: min(58vh, 520px); overflow: auto; margin: 4px -4px 0; padding: 0 4px }
+.vc-item { display: flex; gap: 10px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--linha) }
+.vc-item > div { flex: 1; min-width: 0 }
+.vc-item b { font-family: var(--serifa); font-size: 17px }
+.vc-item small { color: var(--tinta2); font-size: 11.5px }
+.vc-item p { margin: 3px 0; font-size: 14px; line-height: 1.45 }
+.vc-item q, .cartao q { display: block; font-family: var(--serifa); font-style: italic; font-size: 13.5px; color: var(--tinta2); margin: 4px 0; quotes: '“' '”' }
+.vc-item .vz-apaga { position: static; flex: none }
+.cartao { text-align: center; padding: 18px 6px 6px }
+.cartao b { display: block; font-family: var(--serifa); font-size: 30px; margin-bottom: 10px }
+.cartao p { font-size: 16px; line-height: 1.5 }
+.cartao q { font-size: 15px; margin: 12px 0 }
+.cartao q mark { background: color-mix(in srgb, var(--acento) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 2px }
+.cartao small { display: block; color: var(--tinta2); margin-top: 12px }
+.prep-caixa .btn { align-self: center }
+@media (max-width: 480px) {
+  .topo-acoes { gap: 0 }
+  .topo-acoes .btn-ic { width: 34px; height: 38px }
+  .topo-acoes .btn.pri { margin-left: 4px }
+  .marca { font-size: 20px; gap: 7px; min-width: 0 }
+  .marca svg { width: 26px; height: 26px }
+}
+@media (max-width: 360px) { .marca span { display: none } }

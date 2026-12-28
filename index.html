@@ -41,6 +41,8 @@
   <header class="topo">
     <div class="marca"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 7.5c4-1.6 8-1.6 12 1v18c-4-2.6-8-2.6-12-1z" fill="currentColor" opacity=".9"/><path d="M28 7.5c-4-1.6-8-1.6-12 1v18c4-2.6 8-2.6 12-1z" fill="currentColor" opacity=".55"/></svg><span>Cabeceira</span></div>
     <div class="topo-acoes">
+      <button class="btn-ic" id="btVocab" title="Meu vocabulário"><svg><use href="#i-dic"/></svg></button>
+      <button class="btn-ic" id="btBackup" title="Backup e outro aparelho"><svg><use href="#i-nuvem"/></svg></button>
       <button class="btn-ic" id="btEstat" title="Seu hábito de leitura"><svg><use href="#i-grafico"/></svg></button>
       <button class="btn-ic" id="btTemaApp" title="Claro / escuro"><svg><use href="#i-lua"/></svg></button>
       <label class="btn pri" title="Abrir PDF, EPUB, TXT ou CBZ"><svg><use href="#i-mais"/></svg><span>Adicionar livro</span><input type="file" class="arq" accept=".pdf,.epub,.txt,.cbz,application/pdf,application/epub+zip,text/plain" multiple hidden></label>
@@ -70,6 +72,7 @@
 
   <section id="prateleira-sec" hidden>
     <div class="sec-tit"><h2>Estante</h2><div class="ordem"><button data-ord="recente" class="on">Recentes</button><button data-ord="titulo">Título</button><button data-ord="progresso">Progresso</button></div></div>
+    <div id="estantesFiltro" class="estantes"></div>
     <div id="prateleira"></div>
     <p class="exemplo-link"><button class="link" id="btExemplo2">Adicionar Dom Casmurro, de Machado de Assis (domínio público)</button></p>
   </section>
@@ -195,6 +198,7 @@
     <symbol id="i-pessoas" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M3 19.5c.8-3.5 3.2-5.2 6-5.2s5.2 1.7 6 5.2M15.5 5.2a3.2 3.2 0 010 5.8M18 14.6c1.6.8 2.6 2.4 3 4.9" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round"/></symbol>
     <symbol id="i-regua" viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="1.5" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M6.5 8v3M10.5 8v4M14.5 8v3M18.5 8v4" stroke="currentColor" stroke-width="1.5"/></symbol>
     <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v5h5" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"/><path d="M9 13h6M9 16.5h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-nuvem" viewBox="0 0 24 24"><path d="M7 18.5h10.5a4 4 0 00.6-7.95A6 6 0 006.4 9.1 4.7 4.7 0 007 18.5z" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"/><path d="M12 15.5v-5M9.6 12.6 12 10.2l2.4 2.4" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-relogio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M12 7.5V12l3 2" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round"/></symbol>
     <symbol id="i-olho" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" stroke="currentColor" stroke-width="1.7" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7" fill="none"/></symbol>
@@ -205,5 +209,6 @@
 <script src="revisor.js"></script>
 <script src="leitor.js"></script>
 <script src="extras.js"></script>
+<script src="mais.js"></script>
 </body>
 </html>

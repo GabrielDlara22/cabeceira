@@ -10,7 +10,7 @@ const app = join(aqui, '..'), site = join(app, '..'), www = join(app, 'www'), nm
 rmSync(www, { recursive: true, force: true });
 mkdirSync(join(www, 'vendor', 'fonts'), { recursive: true });
 
-for (const f of ['index.html', 'estilo.css', 'app.js', 'revisor.js', 'leitor.js', 'extras.js', 'voz-natural.js', 'icone.svg', 'icone-192.png', 'icone-512.png'])
+for (const f of ['index.html', 'estilo.css', 'app.js', 'revisor.js', 'leitor.js', 'extras.js', 'mais.js', 'voz-natural.js', 'icone.svg', 'icone-192.png', 'icone-512.png'])
   cpSync(join(site, f), join(www, f));
 cpSync(join(site, 'exemplo'), join(www, 'exemplo'), { recursive: true });
 // biblioteca grátis: só o catálogo vai no APK; os livros são baixados do GitHub Pages quando escolhidos

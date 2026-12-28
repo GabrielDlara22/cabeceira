@@ -105,6 +105,7 @@ async function carregaCap(i) {
   L.cap = i; L.tx = 0; f.style.transform = 'translateX(0)';
   pintaDestaques();
   mede();
+  window.depoisDoCap?.();
 }
 function indexa() {
   const w = document.createTreeWalker(fluxo(), NodeFilter.SHOW_TEXT), nos = [], ini = []; let t = 0, n;
@@ -389,7 +390,7 @@ async function acaoSel(acao, cor) {
     return;
   }
   if (acao === 'copiar') { await navigator.clipboard?.writeText(`“${txt}”\n— ${L.livro.autor ? L.livro.autor + ', ' : ''}${L.livro.titulo}`).catch(() => { }); getSelection().removeAllRanges(); escondeSel(); toast('Copiado, com o nome do livro'); return; }
-  if (acao === 'dic') { const r = (dest ? $(`mark[data-d="${dest.id}"]`)?.getBoundingClientRect() : sel.rect); escondeSel(); getSelection().removeAllRanges(); abreDicionario(txt.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, ''), r); return; }
+  if (acao === 'dic') { const r = (dest ? $(`mark[data-d="${dest.id}"]`)?.getBoundingClientRect() : sel.rect); escondeSel(); getSelection().removeAllRanges(); window.dicOff?.(alvo.a); abreDicionario(txt.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, ''), r); return; }
   if (acao === 'ouvir') { escondeSel(); getSelection().removeAllRanges(); iniciaVoz(alvo.a); return; }
   if (acao === 'imagem') { escondeSel(); getSelection().removeAllRanges(); citacaoImagem(txt); return; }
 }
@@ -541,6 +542,7 @@ $('#mesa').addEventListener('pointerup', e => {
   if (Math.abs(dx) > 8 || Math.abs(dy) > 8 || dt > 600) return;
   const mk = e.target.closest('mark.hl'); if (mk && L.modo === 'livro') { const d = L.est.destaques.find(x => x.id === mk.dataset.d); if (d) { L_dest = d; L_sel = null; mostraMenuSel(mk.getBoundingClientRect(), d); return; } }
   const a = e.target.closest('a[data-alvo], a[data-ext]'); if (a) { seguirLink(a); return; }
+  if ($('#menuSel').hidden && $('#pop').hidden && $('#painel').hidden && window.tocaDificil?.(e)) return;
   if (!$('#menuSel').hidden || !$('#pop').hidden) { escondeSel(); $('#pop').hidden = true; return; }
   if (!$('#painel').hidden) { fechaPaineis(); return; }
   const x = e.clientX / innerWidth, acao = () => { _cliqueT = null; if (getSelection().toString().trim()) return; if (x < .28) vira(-1); else if (x > .72) vira(1); else alternaUI(); };

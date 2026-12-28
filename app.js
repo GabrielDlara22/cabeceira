@@ -48,7 +48,7 @@ function dialogo({ titulo, texto = '', html = '', botoes = [{ t: 'OK', v: true, 
     let feito = false;
     const fim = v => { if (feito) return; feito = true; d.close(); ok(v); };
     d.querySelectorAll('.dlg-acoes button').forEach(b => b.onclick = () => { const bt = botoes[+b.dataset.i]; fim(campo != null && bt.v === true ? $('#dlgCampo').value : bt.v); });
-    d.onclose = () => fim(undefined);
+    d.onclose = () => { if (!d.open) fim(undefined); }; // o "close" do diálogo anterior chega atrasado: não fecha este
     d.showModal(); (campo != null ? $('#dlgCampo') : d.querySelector('.btn.pri'))?.focus();
   });
 }
@@ -249,7 +249,7 @@ function linhasDe(pag, corpo) {
 
 let L_REVISAO = []; // últimas correções de OCR (para conferência)
 const CLITICOS =/^(lo|la|los|las|me|te|se|nos|vos|lhe|lhes|o|a|os|as|no|na|nas|ia|á|ás|ão|ei|emos|eis|ão|ia|iam|íamos)\b/;
-async function lerPDF(buf, nome, prog) {
+async function lerPDF(buf, nome, prog, opc = {}) {
   const P = await pdfjs();
   const doc = await P.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
   const N = doc.numPages;
@@ -262,9 +262,21 @@ async function lerPDF(buf, nome, prog) {
     try { pags.push(await lePaginaPDF(await doc.getPage(i), P)); } catch (e) { console.warn('página', i, e); pags.push({ w: 600, h: 800, itens: [], imgs: [], chars: 0 }); }
     if (i % 8 === 0) await espera(0);
   }
-  const comTexto = pags.filter(p => p.chars > 60).length;
+  let comTexto = pags.filter(p => p.chars > 60).length;
   const base = { titulo: (meta.Title || '').trim(), autor: (meta.Author || '').trim(), paginas: N, capa, tipo: 'pdf' };
-  if (comTexto < Math.max(1, N * .25)) { doc.destroy(); return { ...base, temTexto: false, caps: [], toc: [], imgs: {} }; }
+  const semTexto = () => { doc.destroy(); return { ...base, temTexto: false, caps: [], toc: [], imgs: {} }; };
+  if (comTexto < Math.max(1, N * .25)) {
+    // PDF escaneado: dá para "ler" as fotos das páginas e montar o livro (OCR, tudo no aparelho)
+    const min = Math.max(1, Math.round(N * (innerWidth < 700 ? 4 : 1.2) / Math.max(1, Math.min(4, Math.floor((navigator.hardwareConcurrency || 2) / 2))) / 60));
+    const quer = opc.ocr ?? await dialogo({ titulo: 'Este PDF é escaneado', texto: `As páginas são fotos, sem texto por dentro. A Cabeceira pode ler as ${N} páginas e transformar em livro de verdade (com busca, voz e dicionário). Leva uns ${fmtMin(min)} e é tudo feito no seu aparelho. Na primeira vez baixa o leitor de texto (~12 MB).`, botoes: [{ t: 'Só ver as páginas', v: false }, { t: 'Transformar em livro', v: true, pri: true }] });
+    if (!quer) return semTexto();
+    const telaPedida = typeof pedeTelaAcesa === 'function' && (pedeTelaAcesa(), true);
+    try { const lidas = await ocrPaginas(doc, N, 'pt', prog); for (let i = 0; i < N; i++) if (lidas[i].chars > pags[i].chars) pags[i] = lidas[i]; }
+    finally { if (telaPedida && !L.aberto) soltaTela(); }
+    comTexto = pags.filter(p => p.chars > 60).length;
+    if (comTexto < Math.max(1, N * .25)) { toast('Não consegui ler o texto destas páginas', 4000); return semTexto(); }
+    base.ocr = true;
+  }
 
   // tamanho do corpo do texto = o mais frequente (pesado pela quantidade de letras)
   const freq = {}; for (const p of pags) for (const it of p.itens) { const t = Math.round(it.size * 2) / 2; freq[t] = (freq[t] || 0) + it.str.length; }
@@ -830,6 +842,7 @@ async function importa(files, { abrir = true, meta = null } = {}) {
       await DB.put('conteudo', { id, caps: r.caps.map(c => ({ t: c.t, html: c.html, chars: c.chars, pgs: c.pgs, href: c.href })), toc: r.toc, imgs: r.imgs });
       await DB.put('livros', livro);
       await DB.put('estado', { id, cap: 0, off: 0, pct: 0, ultimo: 0, destaques: [], favoritos: [], segundos: 0, modo: r.temTexto ? 'livro' : 'orig', pagOrig: 0 });
+      if (typeof aplicaPendente === 'function') await aplicaPendente(id).catch(() => { });
       ultimo = id;
       navigator.storage?.persist?.();
     } catch (e) { console.error(e); prep(false); await dialogo({ titulo: 'Não consegui abrir esse livro', texto: `${f.name}: ${e.message || e}` }); }
@@ -965,17 +978,34 @@ async function mostraEstante() {
     cont.innerHTML = `<div class="cont-card" data-id="${rec.id}" style="--amb:${cor}">${capaHTML(rec)}<div><div class="cont-rot">Continuar lendo · ${quando(e.ultimo)}</div><h2>${esc(rec.titulo)}</h2><div class="cont-autor">${esc(rec.autor)}</div>${trecho ? `<p class="cont-trecho">${esc(trecho)}</p>` : ''}<div class="cont-prog"><div class="barra-prog"><i style="width:${pct}%"></i></div><span>${pct}% lido${m && e.modo !== 'orig' ? ` · faltam uns ${fmtMin(m)}` : ''}</span></div></div>${hojeHTML}</div>`;
   } else cont.hidden = true;
   mostraAcervo(livros);
-  $('#prateleira').innerHTML = livros.map((l, i) => { const e = E[l.id] || {}, pct = Math.round((e.pct || 0) * 100); return `<div class="card" data-id="${l.id}" tabindex="0" style="--i:${Math.min(i, 14)}">${!e.ultimo ? '<span class="selo-novo">NOVO</span>' : ''}<button class="card-menu" data-menu="${l.id}" title="Opções" aria-label="Opções do livro"><svg><use href="#i-pontos"/></svg></button>${capaHTML(l)}<div class="card-tit">${esc(l.titulo)}</div>${l.autor ? `<div class="card-aut">${esc(l.autor)}</div>` : ''}<div class="card-prog">${pct >= 99 ? '✓ Lido' : e.ultimo ? `<div class="barra-prog"><i style="width:${pct}%"></i></div>${pct}%` : `${l.tipo.toUpperCase()}${l.paginas ? ` · ${l.paginas} págs.` : ''}`}</div></div>`; }).join('');
+  $('#prateleira').innerHTML = (typeof filtraEstantes === 'function' ? filtraEstantes(livros, E) : livros).map((l, i) => { const e = E[l.id] || {}, pct = Math.round((e.pct || 0) * 100); return `<div class="card" data-id="${l.id}" tabindex="0" style="--i:${Math.min(i, 14)}">${!e.ultimo ? '<span class="selo-novo">NOVO</span>' : ''}<button class="card-menu" data-menu="${l.id}" title="Opções" aria-label="Opções do livro"><svg><use href="#i-pontos"/></svg></button>${capaHTML(l)}<div class="card-tit">${esc(l.titulo)}</div>${l.autor ? `<div class="card-aut">${esc(l.autor)}</div>` : ''}<div class="card-prog">${pct >= 99 ? '✓ Lido' : e.ultimo ? `<div class="barra-prog"><i style="width:${pct}%"></i></div>${pct}%` : `${l.tipo.toUpperCase()}${l.paginas ? ` · ${l.paginas} págs.` : ''}`}</div></div>`; }).join('');
 }
 async function menuLivro(id) {
   const l = await DB.get('livros', id), e = await DB.get('estado', id);
-  const v = await dialogo({ titulo: l.titulo, html: `<dl class="info-livro"><dt>Autor</dt><dd>${esc(l.autor || '—')}</dd><dt>Formato</dt><dd>${l.tipo.toUpperCase()}${l.paginas ? ` · ${l.paginas} páginas` : ''}</dd><dt>Lido</dt><dd>${Math.round((e?.pct || 0) * 100)}%${e?.segundos ? ` em ${fmtMin(e.segundos / 60)}` : ''}</dd><dt>Destaques</dt><dd>${e?.destaques?.length || 0}</dd><dt>Arquivo</dt><dd>${esc(l.nome || '')}</dd></dl>`, botoes: [{ t: 'Remover da estante', v: 'apagar', perigo: true }, { t: 'Baixar arquivo', v: 'baixar' }, { t: 'Ler', v: 'ler', pri: true }] });
+  const v = await dialogo({ titulo: l.titulo, html: `<dl class="info-livro"><dt>Autor</dt><dd>${esc(l.autor || '—')}</dd><dt>Formato</dt><dd>${l.tipo.toUpperCase()}${l.paginas ? ` · ${l.paginas} páginas` : ''}</dd><dt>Lido</dt><dd>${Math.round((e?.pct || 0) * 100)}%${e?.segundos ? ` em ${fmtMin(e.segundos / 60)}` : ''}</dd><dt>Destaques</dt><dd>${e?.destaques?.length || 0}</dd><dt>Arquivo</dt><dd>${esc(l.nome || '')}</dd></dl>${typeof chipsEstante === 'function' ? chipsEstante(l) : ''}`, botoes: [{ t: 'Remover da estante', v: 'apagar', perigo: true }, { t: 'Baixar arquivo', v: 'baixar' }, ...(l.tipo === 'pdf' && !l.temTexto ? [{ t: 'Transformar em livro', v: 'ocr' }] : []), { t: 'Ler', v: 'ler', pri: true }] });
   if (v === 'ler') abreLivro(id);
+  if (v === 'ocr') await transformaEscaneado(id);
   if (v === 'baixar') { const a = await DB.get('arquivos', id); if (a) await salvaArquivo(a.blob, l.nome || l.titulo); }
   if (v === 'apagar') {
     const c = await dialogo({ titulo: 'Remover este livro?', texto: `"${l.titulo}" sai da estante junto com ${e?.destaques?.length ? `os ${e.destaques.length} destaques e ` : ''}o progresso de leitura. O arquivo original no seu computador ou celular não é afetado.`, botoes: [{ t: 'Cancelar', v: false }, { t: 'Remover', v: true, perigo: true }] });
     if (c) { for (const s of ['livros', 'conteudo', 'estado', 'arquivos']) await DB.del(s, id); urlsCapa.delete(id); toast('Livro removido'); mostraEstante(); }
   }
+}
+
+// PDF escaneado que já estava na estante (aberto só como páginas): lê as páginas e vira livro
+async function transformaEscaneado(id) {
+  const l = await DB.get('livros', id), a = await DB.get('arquivos', id); if (!l || !a) return;
+  if (L.aberto && L.id === id) await fechaLivro();
+  try {
+    prep('Preparando o livro…', l.titulo, 0);
+    const r = await lerPDF(await a.blob.arrayBuffer(), l.nome, (t, s, p) => prep(t, s, p), { ocr: true });
+    if (!r.temTexto) { prep(false); return; }
+    prep('Guardando na estante…', '', .97);
+    await DB.put('conteudo', { id, caps: r.caps.map(c => ({ t: c.t, html: c.html, chars: c.chars, pgs: c.pgs, href: c.href })), toc: r.toc, imgs: r.imgs });
+    await DB.put('livros', { ...l, temTexto: true, ocr: true, chars: r.caps.reduce((s, c) => s + c.chars, 0), ncaps: r.caps.length, lang: r.lang || l.lang });
+    const e = await DB.get('estado', id); if (e) await DB.put('estado', { ...e, modo: 'livro', cap: 0, off: 0 });
+    prep(false); await mostraEstante(); toast('Pronto! Agora dá para ler como livro, buscar e ouvir', 4000); abreLivro(id);
+  } catch (e) { console.error(e); prep(false); await dialogo({ titulo: 'Não consegui ler as páginas', texto: String(e.message || e) }); }
 }
 
 /* ---------------- início ---------------- */

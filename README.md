@@ -25,9 +25,14 @@ A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta pa
 - Organizada em **prateleiras** (Comece por aqui, Machado de Assis, Eça de Queirós, Poesia…), com busca por título ou autor, filtros (Brasil, Portugal, romance, contos, poesia, teatro, crônicas, traduzidos), sinopse de cada livro e download com um toque.
 - Todos em domínio público, do [Projeto Gutenberg](https://www.gutenberg.org/). Os livros ficam na pasta [`acervo/`](acervo) e só são baixados quando você escolhe.
 
+### Sua estante
+- **Estantes**: "Lendo" e "Lidos" se montam sozinhas; crie as suas ("Quero ler", "Favoritos", "Faculdade"…) e coloque cada livro em quantas quiser.
+- **Backup e outro aparelho**: salve tudo num arquivo (livros, destaques, notas, onde parou, estatísticas e vocabulário) e abra no celular ou no computador para continuar de onde parou. Sem conta e sem servidor: dá para mandar pelo WhatsApp, e-mail ou guardar no Google Drive. Restaurar soma com o que já está lá, não apaga nada.
+
 ### PDF vira livro
 - O texto do PDF é refeito: junta as linhas quebradas, separa os parágrafos, tira cabeçalho, rodapé e número de página, e mantém **negrito, itálico e imagens**.
 - **Acha os capítulos sozinha**: pelo sumário do PDF; se não tiver, lendo o **sumário impresso** nas primeiras páginas; ou pelos títulos repetidos ("Capítulo 3", "Parte 2"…).
+- **PDF escaneado também vira livro**: quando as páginas são só fotos, a Cabeceira lê o texto delas no próprio aparelho ([Tesseract](https://github.com/naptha/tesseract.js), OCR) e monta o livro, com busca, voz e dicionário.
 - Quer ver o original? Um toque e você vê as **páginas originais** (com as margens brancas cortadas), na mesma página em que estava.
 - Também abre **EPUB**, **TXT** e quadrinhos **CBZ**. No EPUB, quando o livro inteiro vem num arquivo só (comum no Gutenberg), ele é dividido nos capítulos de verdade; capítulos enormes viram partes menores, para abrir rápido no celular.
 
@@ -40,11 +45,14 @@ A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta pa
 ![Tema noite com destaque](docs/noite.jpg)
 
 ### Para ler melhor
-- **Toque numa palavra**: dicionário (Wikcionário), Wikipédia e tradução.
+- **Toque numa palavra**: dicionário (Wikcionário), Wikipédia e tradução. Plural e feminino são procurados na forma do dicionário.
+- **Palavras difíceis**: as palavras pouco comuns ganham um sublinhado pontilhado; um toque mostra o significado, sem precisar selecionar.
+- **Meu vocabulário**: toda palavra que você consulta fica guardada com a frase do livro. Revise em cartões (repetição espaçada) e baixe a lista para o Anki ou uma planilha.
 - **Destaques** em 4 cores, sublinhado e **notas**; exporte tudo em Markdown.
 - **Busca** no livro inteiro (sem se preocupar com acentos).
 - **Personagens e termos (X-Ray)**: os nomes que mais aparecem e onde aparecem.
 - **Ouça o livro**: leitura em voz alta que grifa a frase e vira as páginas sozinha, com **timer para dormir**.
+- **Capítulo em áudio (MP3)**: grava o capítulo com a voz natural num arquivo MP3, para ouvir no carro, no fone ou em qualquer player.
 - **Voz natural**: vozes feitas por inteligência artificial ([Piper](https://github.com/rhasspy/piper)) que rodam **dentro do aparelho**, soam bem mais humanas e funcionam sem internet depois de baixadas (uns 90 MB na primeira vez). Quatro vozes do Brasil e uma de Portugal.
 - **Leitura rápida** (uma palavra por vez, com a letra-foco destacada).
 - **Régua de leitura** para não perder a linha.
@@ -106,6 +114,9 @@ Nada é enviado para servidor nenhum. Os livros, destaques e o progresso ficam g
 - [PDF.js](https://mozilla.github.io/pdf.js/) (Mozilla): lê e desenha os PDFs
 - [fflate](https://github.com/101arrowz/fflate): abre EPUB e CBZ
 - [Piper](https://github.com/rhasspy/piper) e as [vozes Piper](https://huggingface.co/rhasspy/piper-voices) (MIT), [ONNX Runtime Web](https://onnxruntime.ai/) (MIT) e [piper-phonemize](https://github.com/rhasspy/piper-phonemize) em WebAssembly ([build da Diffusion Studio](https://github.com/diffusion-studio/vits-web), com espeak-ng, GPL-3): a voz natural, baixada só quando você escolhe
+- [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache-2.0): lê PDFs escaneados
+- [lamejs](https://github.com/zhuker/lamejs) (LGPL-3.0): grava o MP3 do audiolivro
+- [FrequencyWords](https://github.com/hermitdave/FrequencyWords) (CC-BY-SA 4.0) e [pythonprobr/palavras](https://github.com/pythonprobr/palavras): listas de palavras do português, para revisar o OCR e achar as palavras difíceis
 - [Fontsource](https://fontsource.org/): Literata, Source Serif 4, EB Garamond, Merriweather, Inter, Atkinson Hyperlegible e OpenDyslexic
 - [Wikcionário](https://pt.wiktionary.org/), [Dicionário Aberto](https://dicionario-aberto.net/) e [Wikipédia](https://pt.wikipedia.org/)
 - Livro de exemplo e biblioteca grátis: obras em domínio público do [Projeto Gutenberg](https://www.gutenberg.org/)

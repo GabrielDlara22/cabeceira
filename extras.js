@@ -153,8 +153,12 @@ function montaMais(c) {
     ${livro ? `<button data-m="voz" class="${Voz.ativo ? 'on' : ''}"><svg><use href="#i-som"/></svg>Ouvir o livro<small>Lê em voz alta e vira as páginas sozinho</small></button>
     <button data-m="rapida"><svg><use href="#i-raio"/></svg>Leitura rápida<small>Uma palavra por vez, no centro</small></button>
     <button data-m="regua" class="${conf.regua ? 'on' : ''}"><svg><use href="#i-regua"/></svg>Régua de leitura<small>Destaca só as linhas que você está lendo</small></button>
+    <button data-m="dificeis" class="${conf.dificeis ? 'on' : ''}"><svg><use href="#i-dic"/></svg>Palavras difíceis<small>Sublinha as pouco comuns; um toque mostra o significado</small></button>
+    <button data-m="mp3"><svg><use href="#i-baixar"/></svg>Capítulo em áudio<small>Grava este capítulo em MP3 com a voz natural</small></button>
     <button data-m="xray"><svg><use href="#i-pessoas"/></svg>Personagens e termos<small>Quem aparece, quantas vezes e onde</small></button>` : ''}
     ${pdfTexto ? `<button data-m="modo"><svg><use href="#i-${livro ? 'pdf' : 'livro'}"/></svg>${livro ? 'Ver páginas originais' : 'Ver como livro'}<small>${livro ? 'Do jeito que o PDF foi impresso' : 'Texto que se ajusta à tela'}</small></button>` : ''}
+    ${L.livro.tipo === 'pdf' && !L.livro.temTexto ? `<button data-m="ocr"><svg><use href="#i-livro"/></svg>Transformar em livro<small>Lê as páginas escaneadas e monta o texto</small></button>` : ''}
+    <button data-m="vocab"><svg><use href="#i-dic"/></svg>Meu vocabulário<small>As palavras que você consultou, para revisar</small></button>
     <button data-m="estat"><svg><use href="#i-grafico"/></svg>Meu hábito de leitura<small>Tempo, sequência e meta do dia</small></button>
     <button data-m="cheia"><svg><use href="#i-cheia"/></svg>Tela cheia<small>Só o livro (tecla F)</small></button>
     <button data-m="info"><svg><use href="#i-livro"/></svg>Sobre este livro<small>${esc(L.livro.tipo.toUpperCase())}${L.livro.paginas ? ` · ${L.livro.paginas} págs.` : ''}</small></button>
@@ -172,6 +176,10 @@ function montaMais(c) {
     else if (m === 'regua') { conf.regua = !conf.regua; salvaConf(); $('#regua').hidden = !conf.regua; posReguaPadrao(); montaMais(c); if (conf.regua) toast(innerWidth < 700 ? 'Toque na linha que está lendo para mover a régua' : 'A régua acompanha o mouse'); }
     else if (m === 'xray') abrePainel('xray');
     else if (m === 'modo') { fechaPaineis(); await trocaModo(); }
+    else if (m === 'dificeis') { await alternaDificeis(); montaMais(c); }
+    else if (m === 'mp3') { fechaPaineis(); capituloEmMP3(); }
+    else if (m === 'vocab') janelaVocab();
+    else if (m === 'ocr') { fechaPaineis(); transformaEscaneado(L.id); }
     else if (m === 'estat') estatisticas();
     else if (m === 'cheia') telaCheia();
     else if (m === 'info') { fechaPaineis(); menuLivro(L.id); }
@@ -188,16 +196,20 @@ async function abreDicionario(palavra, rect, aba = 'dic') {
   if (!curta) aba = 'wiki';
   mostraPop(rect, cab + '<div id="dicCorpo"><div class="carregando">Procurando…</div></div>');
   const pop = $('#pop');
-  pop.onclick = e => { const a = e.target.closest('[data-aba]'); if (a) { e.stopPropagation(); abreDicionario(palavra, rect, a.dataset.aba); } const lm = e.target.closest('.lema'); if (lm) { e.stopPropagation(); abreDicionario(lm.dataset.p, rect); } };
+  pop.onclick = e => { const a = e.target.closest('[data-aba]'); if (a) { e.stopPropagation(); abreDicionario(palavra, rect, a.dataset.aba); } if (e.target.closest('[data-vocab]')) { e.stopPropagation(); $('#pop').hidden = true; janelaVocab(); return; } const lm = e.target.closest('.lema'); if (lm) { e.stopPropagation(); abreDicionario(lm.dataset.p, rect); } };
   const corpo = () => $('#dicCorpo');
   if (!navigator.onLine) { corpo().innerHTML = '<p>Sem internet agora. O dicionário e a Wikipédia precisam de conexão.</p>'; return; }
   try {
     if (aba === 'dic') {
       let r = null;
-      for (const v of [...new Set([palavra.toLowerCase(), palavra, palavra[0].toUpperCase() + palavra.slice(1).toLowerCase()])]) { r = await wikcionario(v, lang); if (r?.length) break; }
+      const pl = palavra.toLowerCase(), sing = lang !== 'pt' || pl.includes(' ') ? [] : [ // plural e feminino → a forma do dicionário
+        [/ões$/, 'ão'], [/ães$/, 'ão'], [/ais$/, 'al'], [/éis$/, 'el'], [/óis$/, 'ol'], [/is$/, 'il'], [/ns$/, 'm'], [/(r|z|s)es$/, '$1'], [/s$/, ''], [/as$/, 'o'], [/a$/, 'o']
+      ].filter(([re]) => re.test(pl)).map(([re, s]) => pl.replace(re, s)).filter(x => x.length > 2);
+      for (const v of [...new Set([pl, palavra, palavra[0].toUpperCase() + palavra.slice(1).toLowerCase(), ...sing])]) { r = await wikcionario(v, lang); if (r?.length) break; }
       if (!r?.length && lang === 'pt') r = await dicAberto(palavra.toLowerCase());
       if (pop.hidden || !corpo()) return;
-      corpo().innerHTML = r?.length ? r.map(cl => `<div class="classe">${esc(cl.classe)}</div><ol>${cl.defs.slice(0, 8).map(d => `<li>${d.t}${d.ex.slice(0, 1).map(x => `<span class="ex">${x}</span>`).join('')}</li>`).join('')}</ol>`).join('') + `<div class="rodape-pop">Fonte: ${r.fonte || 'Wikcionário'}</div>`
+      const guardou = r?.length && typeof guardaPalavra === 'function' && guardaPalavra(palavra, r) !== false;
+      corpo().innerHTML = r?.length ? r.map(cl => `<div class="classe">${esc(cl.classe)}</div><ol>${cl.defs.slice(0, 8).map(d => `<li>${d.t}${d.ex.slice(0, 1).map(x => `<span class="ex">${x}</span>`).join('')}</li>`).join('')}</ol>`).join('') + `<div class="rodape-pop">Fonte: ${r.fonte || 'Wikcionário'}${guardou && palavra.split(/\s+/).length <= 2 ? ' · <button class="lema" data-vocab>★ guardada no seu vocabulário</button>' : ''}</div>`
         : `<p>Não achei "${esc(palavra)}" no dicionário.</p><div class="rodape-pop"><button class="btn" data-aba="wiki">Ver na Wikipédia</button></div>`;
     } else {
       const j = await (await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(palavra.replace(/ /g, '_'))}`)).json();
