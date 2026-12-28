@@ -756,3 +756,4 @@ dialog input.dlg-linha { width: 100%; box-sizing: border-box; border: 1px solid 
 dialog input.dlg-linha:focus { border-color: var(--acento) }
 .est-del { margin-left: 6px; padding: 0 2px; font-size: 15px; line-height: 1; opacity: .75; cursor: pointer }
 .est-del:hover { opacity: 1 }
+dialog dd { min-width: 0; overflow-wrap: anywhere }

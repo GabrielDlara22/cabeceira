@@ -537,8 +537,8 @@ setInterval(() => { const t = L.aberto && L.livro ? `${L.livro.titulo} · Cabece
 /* ---------------- ortografia de hoje ---------------- */
 // Clássicos de antes de 1911 ("elle", "metter", "pharmacia", "historias"): troca cada palavra pela grafia atual,
 // só quando a palavra nova existe no dicionário. O original fica guardado e dá para voltar.
-const ANTIGA = /\b(elle|ella|elles|ellas|aquelle|aquella|aquelles|aquellas|nelle|nella|delle|della|daquelle|daquella|hontem|metter|commigo|comtudo|emfim|sómente|tambem|alli|pharmacia|theatro|cousa|cousas|mez|paiz|logar|annos|ninguem|alguem|tambem|porém|sahir|sahiu|comprehend\w*|diccionario\w*|difficuldade\w*)\b/gi;
-const ehAntigo = t => (t.slice(0, 40000).match(ANTIGA) || []).length >= 6;
+const ANTIGA = /\b(elle|ella|elles|ellas|aquelle|aquella|aquelles|aquellas|nelle|nella|delle|della|daquelle|daquella|hontem|metter|commigo|comtudo|emfim|sómente|alli|pharmacia|theatro|cousa|cousas|mez|paiz|logar|annos|sahir|sahiu|comprehend\w*|diccionario\w*|difficuldade\w*)\b/gi;
+const ehAntigo = t => { const a = t.slice(0, 40000).match(ANTIGA) || []; return a.length >= 6 && new Set(a.map(x => x.toLowerCase())).size >= 3; }; // várias palavras antigas diferentes, não um erro de digitação repetido
 async function criaModernizador() {
   const lex = await lexicoPT(); if (!lex) return null;
   const sem = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
