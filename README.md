@@ -70,6 +70,7 @@ O app tem tudo o que o site tem, e mais:
 - **Funciona sem internet desde a primeira vez**: as bibliotecas e as letras vão dentro do app.
 - **"Abrir com Cabeceira"**: toque num PDF ou EPUB no gerenciador de arquivos, no WhatsApp, no Drive ou no e-mail, e ele abre direto no app. Também dá para *compartilhar* um livro com a Cabeceira.
 - **Voz do próprio Android** para ouvir o livro.
+- **Ouça com a tela apagada**: a leitura continua com o celular bloqueado, com player na notificação e na tela de bloqueio (pausar, frase anterior, próxima, parar), e funciona com os botões do fone Bluetooth.
 - **Vire a página com os botões de volume** (volume − avança, volume + volta). Enquanto a voz está lendo, os botões voltam a controlar o som.
 - **Botão voltar** do Android fecha o painel aberto, depois o livro.
 - Barras do sistema na cor do tema de leitura, tela cheia de verdade e tela que não apaga enquanto você lê.

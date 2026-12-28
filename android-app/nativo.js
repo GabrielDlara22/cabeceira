@@ -83,6 +83,32 @@
     if (quer !== volLigado) { volLigado = quer; N.teclasVolume({ ligado: quer }).catch(() => { }); }
   }, 400);
 
+  // voz com a tela apagada: serviço do Android + player na notificação, tela de bloqueio e fone Bluetooth
+  let vozEstado = '';
+  const sincronizaVoz = () => {
+    if (typeof Voz === 'undefined' || typeof L === 'undefined') return;
+    const ligado = !!(Voz.ativo && L.aberto);
+    const titulo = L.livro?.titulo || 'Cabeceira', sub = L.cont?.caps?.[L.cap]?.t || L.livro?.autor || '';
+    const est = ligado ? [titulo, sub, !Voz.pausado].join('|') : '';
+    if (est === vozEstado) return; vozEstado = est;
+    N.vozServico({ ligado, titulo, sub, tocando: !Voz.pausado }).catch(() => { });
+  };
+  setInterval(sincronizaVoz, 500);
+  N.addListener('vozControle', ({ acao }) => {
+    if (typeof Voz === 'undefined' || !Voz.ativo) { if (acao === 'parar') sincronizaVoz(); return; }
+    const playPausa = () => $('#vzPlay').click();
+    if (acao === 'pausar' && !Voz.pausado) playPausa();
+    else if (acao === 'tocar' && Voz.pausado) playPausa();
+    else if (acao === 'parar') pararVoz();
+    else if (acao === 'proxima' || acao === 'anterior') {
+      calaVoz(); Voz.i = Math.max(0, Math.min(Voz.frases.length, Voz.i + (acao === 'proxima' ? 1 : -1)));
+      Voz.pausado = false; atualizaVozUI(); falaFrase();
+    }
+    sincronizaVoz();
+  });
+  // ao fechar o app pela lista de recentes, some com a notificação
+  addEventListener('pagehide', () => N.vozServico({ ligado: false }).catch(() => { }));
+
   // barras do Android com a cor do tema (o site já atualiza a <meta name="theme-color">)
   let corAtual = '';
   const pintaBarras = (forcar) => {

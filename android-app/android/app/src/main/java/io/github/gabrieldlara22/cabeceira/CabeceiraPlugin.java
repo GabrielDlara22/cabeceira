@@ -1,6 +1,10 @@
 package io.github.gabrieldlara22.cabeceira;
 
+import android.Manifest;
 import android.content.ContentResolver;
+import android.content.pm.PackageManager;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.database.Cursor;
@@ -56,6 +60,38 @@ public class CabeceiraPlugin extends Plugin {
         JSObject r = new JSObject();
         r.put("dir", dir);
         notifyListeners("volume", r);
+    }
+
+    /* ---------- voz com a tela apagada (serviço + notificação de player) ---------- */
+
+    private boolean pediuNotif = false;
+
+    @PluginMethod
+    public void vozServico(PluginCall call) {
+        final boolean ligado = Boolean.TRUE.equals(call.getBoolean("ligado", false));
+        final String titulo = call.getString("titulo", "Cabeceira");
+        final String sub = call.getString("sub", "");
+        final boolean tocando = Boolean.TRUE.equals(call.getBoolean("tocando", true));
+        try {
+            if (ligado) {
+                // Android 13+: o player na notificação precisa de permissão (sem ela a voz segue, só não aparece o player)
+                if (Build.VERSION.SDK_INT >= 33 && !pediuNotif && ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    pediuNotif = true;
+                    ActivityCompat.requestPermissions(getActivity(), new String[] { Manifest.permission.POST_NOTIFICATIONS }, 7311);
+                }
+                VozService.liga(getContext(), titulo, sub, tocando);
+            } else VozService.desliga(getContext());
+            call.resolve();
+        } catch (Exception e) {
+            Logger.error("Cabeceira", "Serviço de voz", e);
+            call.reject(e.getMessage() == null ? "erro no serviço de voz" : e.getMessage());
+        }
+    }
+
+    void controleVoz(String acao) {
+        JSObject r = new JSObject();
+        r.put("acao", acao);
+        notifyListeners("vozControle", r);
     }
 
     @Override

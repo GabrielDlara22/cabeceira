@@ -186,7 +186,7 @@ function registraLeitura() {
 }
 async function anima(d, troca) {
   const tipo = conf.tema === 'eink' ? 'nenhuma' : conf.anim;
-  if (tipo === 'nenhuma' || matchMedia('(prefers-reduced-motion: reduce)').matches) { await troca(); somPagina(d); return; }
+  if (tipo === 'nenhuma' || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { await troca(); somPagina(d); return; }
   L.animando = true;
   const folhas = $('#folhas'), lv = $('#livro'), W = L.n * L.wp, H = L.lh, wp = L.wp;
   const clona = () => {
