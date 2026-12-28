@@ -39,7 +39,7 @@ jobs:
         run: npm run exe
 
       - name: Testar o programa compilado
-        run: CABECEIRA_EXE="$PWD/saida/win-unpacked/Cabeceira.exe" node scripts/teste.mjs leitura pdf ocr backup lembrete
+        run: CABECEIRA_EXE="$PWD/saida/win-unpacked/Cabeceira.exe" node scripts/teste.mjs leitura pdf ocr backup lembrete perguntar
 
       - uses: actions/upload-artifact@v4
         with:

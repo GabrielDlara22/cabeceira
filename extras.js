@@ -175,6 +175,7 @@ function montaMais(c) {
     <button data-m="dificeis" class="${conf.dificeis ? 'on' : ''}"><svg><use href="#i-dic"/></svg>Palavras difíceis<small>Sublinha as pouco comuns; um toque mostra o significado</small></button>
     ${L.livro.lang === 'pt' && (L.cont.capsOrig || (typeof ehAntigo === 'function' && ehAntigo(textoCap(L.cap) + ' ' + (L.cont.caps[L.cap + 1] ? textoCap(L.cap + 1) : '')))) ? `<button data-m="orto" class="${L.cont.capsOrig ? 'on' : ''}"><svg><use href="#i-livro"/></svg>Ortografia de hoje<small>${L.cont.capsOrig ? 'Ligada: toque para voltar à grafia original' : 'Troca “elle”, “metter”, “pharmacia” pela grafia atual'}</small></button>` : ''}
     <button data-m="mp3"><svg><use href="#i-baixar"/></svg>Capítulo em áudio<small>Grava este capítulo em MP3 com a voz natural</small></button>
+    <button data-m="ia"><svg><use href="#i-dic"/></svg>Perguntar ao livro<small>Quem é, o que houve, onde parei. Sem spoiler</small></button>
     <button data-m="xray"><svg><use href="#i-pessoas"/></svg>Personagens e termos<small>Quem aparece, quantas vezes e onde</small></button>` : ''}
     ${pdfTexto ? `<button data-m="modo"><svg><use href="#i-${livro ? 'pdf' : 'livro'}"/></svg>${livro ? 'Ver páginas originais' : 'Ver como livro'}<small>${livro ? 'Do jeito que o PDF foi impresso' : 'Texto que se ajusta à tela'}</small></button>` : ''}
     ${L.livro.tipo === 'pdf' && !L.livro.temTexto ? `<button data-m="ocr"><svg><use href="#i-livro"/></svg>Transformar em livro<small>Lê as páginas escaneadas e monta o texto</small></button>` : ''}
@@ -195,6 +196,7 @@ function montaMais(c) {
     if (sn != null) { Sono.liga(sn === 'cap' ? 'cap' : +sn); return montaMais(c); }
     if (!m) return;
     if (m === 'cinema') return Cinema.comeca();
+    if (m === 'ia') return abrePainel('ia');
     if (m === 'voz') { fechaPaineis(); Voz.ativo ? pararVoz() : iniciaVoz(); }
     else if (m === 'rapida') { fechaPaineis(); abreRapida(); }
     else if (m === 'atalhos') { fechaPaineis(); janelaAtalhos(); }

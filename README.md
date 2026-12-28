@@ -31,6 +31,9 @@ A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta pa
 - **Estantes**: "Lendo" e "Lidos" se montam sozinhas; crie as suas ("Quero ler", "Favoritos", "Faculdade"…) e coloque cada livro em quantas quiser.
 - **Backup e outro aparelho**: salve tudo num arquivo (livros, destaques, notas, onde parou, estatísticas e vocabulário) e abra no celular ou no computador para continuar de onde parou. Sem conta e sem servidor: dá para mandar pelo WhatsApp, e-mail ou guardar no Google Drive. Restaurar soma com o que já está lá, não apaga nada.
 
+- **Estante 3D**: um móvel de madeira com os seus livros de pé, lombada com o título e grossura conforme o tamanho. Puxe um livro e a capa abre para ler. De noite, a luz é de abajur.
+- **Meus aparelhos**: ligue o computador e o celular com um QR Code e os livros, destaques e a página passam de um para o outro **direto e criptografados**, sem conta. Os dois precisam estar com a Cabeceira aberta, e algumas redes (como as de empresa) podem bloquear. Servidores públicos de encontro só ajudam um aparelho a achar o outro: não recebem os livros.
+
 ### PDF vira livro
 - O texto do PDF é refeito: junta as linhas quebradas, separa os parágrafos, tira cabeçalho, rodapé e número de página, e mantém **negrito, itálico e imagens**.
 - **Acha os capítulos sozinha**: pelo sumário do PDF; se não tiver, lendo o **sumário impresso** nas primeiras páginas; ou pelos títulos repetidos ("Capítulo 3", "Parte 2"…).
@@ -51,6 +54,8 @@ A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta pa
 ![Tema noite com destaque](docs/noite.jpg)
 
 ### Para ler melhor
+- **Audiolivro de cinema**: voz natural que roda no aparelho, cada palavra acende no instante em que é falada, e o som de fundo acompanha a cena (chuva, mar, noite, rua antiga…).
+- **Perguntar ao livro**: "Quem é José Dias?" mostra na hora os trechos que respondem, procurando **só no que você já leu**. Sem spoiler, sem internet e sem inventar.
 - **Toque numa palavra**: dicionário (Wikcionário), Wikipédia e tradução. Plural e feminino são procurados na forma do dicionário.
 - **Palavras difíceis**: as palavras pouco comuns ganham um sublinhado pontilhado; um toque mostra o significado, sem precisar selecionar.
 - **Ortografia de hoje**: clássicos antigos ("elle", "metter", "pharmacia", "difficuldade") passam para a grafia atual com um toque. Os destaques e marcadores continuam no lugar, e dá para voltar ao original quando quiser.

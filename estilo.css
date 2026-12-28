@@ -785,3 +785,11 @@ body.no-quarto { overflow: hidden }
 .q-painel h3 { margin: 0 0 4px; font-family: var(--serifa); font-size: 23px; line-height: 1.2 } .q-painel p { font-size: 14px; line-height: 1.5 } .q-aut { margin: 0 0 14px; color: var(--tinta2) } .q-bts { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap }
 @media (max-width: 700px) { .q-painel { left: 14px; right: 14px; top: auto; bottom: max(14px, env(safe-area-inset-bottom)); width: auto; transform: none; padding: 18px } .q-painel p:not(.q-aut):not(.res) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden } }
 @media (max-width: 420px) { .topo-acoes .btn-ic { width: 34px } }
+
+/* ---------------- perguntar ao livro ---------------- */
+.ia-form { display: flex; gap: 8px; margin: 12px 0 }
+.ia-form input { flex: 1; min-width: 0; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--linha); background: var(--ui2); color: var(--tinta); font: inherit; font-size: 15px }
+.ia-ideias { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px } .ia-ideias .btn { font-size: 13px; padding: 6px 12px }
+.ia-caixa { padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--acento) 9%, var(--ui)); margin-bottom: 12px; user-select: text } .ia-caixa p { margin: 0 0 8px; font-size: 15px; line-height: 1.55; white-space: pre-line } .ia-caixa small { color: var(--tinta2); font-size: 12px; line-height: 1.4; display: block }
+.ia-pensa { color: var(--tinta2) }
+#iaResp h4 { margin: 14px 0 4px; font-size: 13px; color: var(--tinta2); font-weight: 600 }

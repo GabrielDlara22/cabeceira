@@ -1,7 +1,7 @@
 {
   "name": "cabeceira",
   "productName": "Cabeceira",
-  "version": "2.0.0-beta.1",
+  "version": "2.0.0",
   "description": "Leia PDF, EPUB, Kindle e Word como se fosse um livro de verdade",
   "author": "GabrielDlara22",
   "license": "MIT",

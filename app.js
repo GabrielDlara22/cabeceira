@@ -25,7 +25,7 @@ async function salvaArquivo(blob, nome) {
   const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
 }
 // compartilhar (no navegador usa o Web Share; no app, o compartilhar do Android)
-const podeCompartilhar = blob => !!navigator.canShare?.({ files: [new File([blob], 'x.png', { type: blob.type })] });
+function podeCompartilhar(blob) { return !!navigator.canShare?.({ files: [new File([blob], 'x.png', { type: blob.type })] }); } // "function" para o app do Android poder trocar pela do sistema
 async function compartilhaArquivo(blob, nome, texto) { await navigator.share({ files: [new File([blob], nome, { type: blob.type })], text: texto }).catch(() => { }); }
 
 let _toastT;

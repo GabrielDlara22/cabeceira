@@ -177,6 +177,18 @@ const PARTES = {
     await p.click('#bt3d'); await p.waitForSelector('#quarto.pronto'); await parado(); await p.screenshot({ path: join(telas, '3d-celular.png') }); await p.keyboard.press('Escape'); certo(!(await p.$('#quarto')), 'Esc volta para a estante comum');
     semErros(erros, 'nenhum erro na página'); await e.close();
   },
+  // perguntar ao livro: acha a resposta no que já foi lido e nunca mostra o que vem depois
+  async perguntar() {
+    const { e, p, erros, pedidos } = await abre(novaPasta()); await p.evaluate(() => { if (document.querySelector('#dlg').open) document.querySelector('#dlg').close(); return exemplo(); }); await lendo(p);
+    const cap = await p.evaluate(async () => { const i = L.cont.caps.findIndex((_, i) => /Escobar/.test(textoCap(i))); await vaiPara(Math.max(5, i - 3), 0); return { escobar: i, aqui: L.cap }; }); certo(cap.aqui < cap.escobar, `parado antes de Escobar aparecer (parte ${cap.aqui} de ${cap.escobar})`);
+    await p.evaluate(() => abrePainel('ia')); const pergunta = async q => { await p.fill('.ia-form input', q); await p.click('.ia-form button'); return p.evaluate(() => document.querySelector('#iaResp').innerText); };
+    const a = await pergunta('Quem é José Dias?'); certo(/José Dias/.test(a) && /aggregado|agregado/i.test(await p.evaluate(() => trechosPara('Quem é José Dias?', pedacosLidos()).map(x => x.t).join(' '))), 'José Dias: achou o trecho que diz que ele é o agregado'); await p.screenshot({ path: join(telas, 'perguntar.png') });
+    certo(/ainda não apareceu/.test(await pergunta('Quem é Escobar?')), 'Escobar: ainda não apareceu, sem spoiler');
+    const fim = await p.evaluate(() => { const f = ateOnde(), P = pedacosLidos(); return P.every(x => x.c < f.cap || (x.c === f.cap && x.a + x.t.length <= f.off)); }); certo(fim, 'nenhum trecho passa da página aberta');
+    await pergunta('Quem é José Dias?'); await p.click('#iaResp .achado'); await p.waitForTimeout(900); const v = await p.evaluate(() => ({ cap: L.cap, ate: ateOnde().cap })); certo(v.cap < cap.aqui && v.ate === cap.aqui, 'tocar leva ao trecho, e o que já foi lido continua valendo');
+    await p.click('[data-resumo]'); certo(/últimas linhas/i.test(await p.evaluate(() => document.querySelector('#iaResp').innerText)), 'onde eu parei');
+    semErros(erros, 'nenhum erro na página'); certo(!pedidos.length, 'nenhum pedido à internet'); await e.close();
+  },
   // audiolivro de cinema: tempo real de cada palavra, som que muda com a cena, e cada som de fundo (baixa uns 90 MB)
   async cinema() {
     const { e, p, erros } = await abre(novaPasta(), [], { internet: true }); await p.evaluate(() => { document.querySelector('#dlg').close(); conf.voz = 'piper:pt_BR-faber-medium'; salvaConf(); VN.liga(); return Promise.all([VN.pede({ tipo: 'prepara', voz: VN.id() }), exemplo()]); }); await lendo(p);
@@ -239,6 +251,6 @@ if (pedidas.length === 1) {
       f.on('exit', c => { clearTimeout(limite); if (c) ruim++; console.log(`${c ? '✗' : '✓'} ${n} (${Math.round((Date.now() - t) / 1000)} s)\n${s.trimEnd()}`); ok(); });
     });
   };
-  await Promise.all([roda(), roda(), roda()]);
+  await Promise.all(Array.from({ length: +process.env.CABECEIRA_JUNTOS || 3 }, roda)); // CABECEIRA_JUNTOS=1: um por vez, para não pesar
   console.log(`\n${ruim ? ruim + ' parte(s) com falha' : 'Tudo certo'} em ${Math.round((Date.now() - t0) / 1000)} s`); process.exit(ruim ? 1 : 0);
 }
