@@ -9,7 +9,7 @@ const app = join(dirname(fileURLToPath(import.meta.url)), '..'), site = join(app
 rmSync(www, { recursive: true, force: true });
 mkdirSync(join(www, 'vendor', 'fonts'), { recursive: true }); mkdirSync(join(www, 'vendor', 'dic')); mkdirSync(cache, { recursive: true });
 
-for (const f of ['estilo.css', 'leitor.js', 'extras.js', 'sincronia.js', 'estante3d.mjs', 'voz-natural.js', 'icone.svg', 'icone-192.png', 'icone-512.png', 'LICENSE']) cpSync(join(site, f), join(www, f));
+for (const f of ['estilo.css', 'leitor.js', 'extras.js', 'cinema.js', 'sincronia.js', 'estante3d.mjs', 'voz-natural.js', 'icone.svg', 'icone-192.png', 'icone-512.png', 'LICENSE']) cpSync(join(site, f), join(www, f));
 for (const p of ['exemplo', 'acervo', 'vendor']) cpSync(join(site, p), join(www, p), { recursive: true });
 cpSync(join(app, 'pc.js'), join(www, 'pc.js'));
 

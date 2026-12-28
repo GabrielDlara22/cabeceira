@@ -60,12 +60,28 @@ function fonemas(texto) {
   });
 }
 
+/* O modelo já calcula quantos quadros dura cada fonema, mas não devolve. No formato do ONNX (protobuf), um campo
+   repetido no fim do arquivo é somado ao que já existe: estes bytes só acrescentam essa conta à lista de saídas. */
+const DURACOES = '/Ceil_output_0';
+function comDuracoes(m) {
+  const campo = (n, b) => [n << 3 | 2, b.length, ...b], nome = [...new TextEncoder().encode(DURACOES)], extra = campo(7, campo(12, [...campo(1, nome), ...campo(2, campo(1, [8, 1]))]));
+  const r = new Uint8Array(m.length + extra.length); r.set(m); r.set(extra, m.length); return r;
+}
+/* tempos de cada palavra falada: [começo, fim, quantos fonemas], em segundos */
+function gruposDe(ids, dur, amostras, sr) {
+  const esp = cfg.phoneme_id_map[' ']?.[0], pad = cfg.phoneme_id_map['_']?.[0], total = dur.reduce((s, x) => s + x, 0); if (!total || dur.length !== ids.length) return null;
+  const k = amostras / sr / total, out = []; let t = 0, g = null;
+  for (let i = 0; i < ids.length; i++) { const d = dur[i] * k, id = ids[i]; if (id === esp) g = null; else if (id !== pad && i > 0 && i < ids.length - 1) { if (!g) out.push(g = [t, t, 0]); g[1] = t + d; g[2]++; } t += d; }
+  return out;
+}
+
 async function preparaVoz(v, avisa) {
   await preparaMotor(avisa);
   if (vozAtual === v && sessao) return;
   const a = await pegaTodos(daVoz(v), avisa);
   cfg = JSON.parse(await a[HF + caminho(v) + '.json'].text());
-  sessao = await O.InferenceSession.create(await a[HF + caminho(v)].arrayBuffer(), { executionProviders: ['wasm'] });
+  const modelo = new Uint8Array(await a[HF + caminho(v)].arrayBuffer()), opc = { executionProviders: ['wasm'] };
+  try { sessao = await O.InferenceSession.create(comDuracoes(modelo), opc); } catch (e) { console.warn('voz sem tempos', e); sessao = await O.InferenceSession.create(modelo, opc); }
   vozAtual = v;
 }
 
@@ -80,7 +96,7 @@ async function fala(texto, vel) {
   };
   if (cfg.num_speakers > 1) feeds.sid = new O.Tensor('int64', BigInt64Array.from([0n]));
   const r = await sessao.run(feeds);
-  return { pcm: r.output.data, sr: cfg.audio.sample_rate };
+  const pcm = r.output.data, sr = cfg.audio.sample_rate, dur = r[DURACOES]?.data; return { pcm, sr, grupos: dur ? gruposDe(ids, Array.from(dur), pcm.length, sr) : null };
 }
 
 // um pedido por vez (o fonemizador é um só); "gen" descarta frases que ficaram para trás
@@ -102,8 +118,8 @@ async function trata(m) {
       responde({ ok: true });
     } else if (m.tipo === 'fala') {
       await preparaVoz(m.voz);
-      const t0 = performance.now(), { pcm, sr } = await fala(m.texto, m.vel);
-      responde({ pcm, sr, ms: performance.now() - t0 }, [pcm.buffer]);
+      const t0 = performance.now(), { pcm, sr, grupos } = await fala(m.texto, m.vel);
+      responde({ pcm, sr, grupos, ms: performance.now() - t0 }, [pcm.buffer]);
     } else if (m.tipo === 'apaga') {
       const c = await caches.open(CACHE); for (const u of daVoz(m.voz)) await c.delete(u);
       if (m.tudo) await caches.delete(CACHE);

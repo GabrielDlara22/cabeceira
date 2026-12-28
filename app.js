@@ -72,7 +72,7 @@ const DB = {
 };
 
 /* ---------------- preferências ---------------- */
-const PADRAO = { tema: 'papel', fonte: 'literata', tam: 20, entre: 1.55, margem: 2, alinha: 'justify', hif: true, paginas: 'auto', anim: 'folhear', somPag: false, peso: 400, recuo: true, capitular: true, bionico: false, quente: 0, escuro: 0, cabecalho: true, meta: 20, voz: '', vozVel: 1, ppm: 320, recorte: true, ordem: 'recente', regua: false, gestos: true, volume: true, metaAno: 12, toque: 'lados', textura: false, dificeis: false };
+const PADRAO = { tema: 'papel', fonte: 'literata', tam: 20, entre: 1.55, margem: 2, alinha: 'justify', hif: true, paginas: 'auto', anim: 'folhear', somPag: false, cinema: false, peso: 400, recuo: true, capitular: true, bionico: false, quente: 0, escuro: 0, cabecalho: true, meta: 20, voz: '', vozVel: 1, ppm: 320, recorte: true, ordem: 'recente', regua: false, gestos: true, volume: true, metaAno: 12, toque: 'lados', textura: false, dificeis: false };
 const conf = Object.assign({}, PADRAO, JSON.parse(localStorage.getItem('cabeceira.conf') || '{}'));
 /* ajustes por livro: com a opção ligada, letra, tamanho, espaços e tema ficam guardados no próprio livro */
 const POR_LIVRO = ['tema', 'temaMeu', 'textura', 'fonte', 'tam', 'entre', 'margem', 'peso', 'alinha', 'hif', 'recuo', 'capitular', 'bionico'];

@@ -169,6 +169,7 @@ function montaMais(c) {
   const pdfTexto = L.livro.tipo === 'pdf' && L.livro.temTexto, livro = L.modo === 'livro';
   c.innerHTML = `<div class="mais-grade">
     ${livro ? `<button data-m="voz" class="${Voz.ativo ? 'on' : ''}"><svg><use href="#i-som"/></svg>Ouvir o livro<small>Lê em voz alta e vira as páginas sozinho</small></button>
+      <button data-m="cinema"><svg><use href="#i-som"/></svg>Audiolivro de cinema<small>Voz natural, palavra acesa e som que muda com a cena</small></button>
     <button data-m="rapida"><svg><use href="#i-raio"/></svg>Leitura rápida<small>Uma palavra por vez, no centro</small></button>
     <button data-m="regua" class="${conf.regua ? 'on' : ''}"><svg><use href="#i-regua"/></svg>Régua de leitura<small>Destaca só as linhas que você está lendo</small></button>
     <button data-m="dificeis" class="${conf.dificeis ? 'on' : ''}"><svg><use href="#i-dic"/></svg>Palavras difíceis<small>Sublinha as pouco comuns; um toque mostra o significado</small></button>
@@ -193,6 +194,7 @@ function montaMais(c) {
     if (s) { tocaSom(Som.ativo === s ? null : s); return montaMais(c); }
     if (sn != null) { Sono.liga(sn === 'cap' ? 'cap' : +sn); return montaMais(c); }
     if (!m) return;
+    if (m === 'cinema') return Cinema.comeca();
     if (m === 'voz') { fechaPaineis(); Voz.ativo ? pararVoz() : iniciaVoz(); }
     else if (m === 'rapida') { fechaPaineis(); abreRapida(); }
     else if (m === 'atalhos') { fechaPaineis(); janelaAtalhos(); }
@@ -208,7 +210,7 @@ function montaMais(c) {
     else if (m === 'cheia') telaCheia();
     else if (m === 'info') { fechaPaineis(); menuLivro(L.id); }
   };
-  $('#somVol').oninput = e => { Som.vol = +e.target.value; localStorage.setItem('cabeceira.somVol', Som.vol); if (Som.master) Som.master.gain.setTargetAtTime(Som.vol * .9, Som.ctx.currentTime, .1); };
+  $('#somVol').oninput = e => { Som.vol = +e.target.value; localStorage.setItem('cabeceira.somVol', Som.vol); if (Som.master) Som.master.gain.setTargetAtTime(Som.vol * .9 * (Som.forca || 1), Som.ctx.currentTime, .1); };
 }
 
 /* ---------------- dicionário e Wikipédia ---------------- */
@@ -343,7 +345,7 @@ const VN = {
     const meu = VN.seq, r = await VN.audio(i);
     if (meu !== VN.seq) return false; if (!r) return true;
     VN.liga(); const ctx = VN.ctx, b = ctx.createBuffer(1, r.pcm.length, r.sr); b.copyToChannel(r.pcm, 0);
-    return new Promise(ok => { const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.onended = () => { if (VN.src === s) VN.src = null; ok(meu === VN.seq); }; VN.src = s; s.start(); });
+    return new Promise(ok => { const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.onended = () => { if (VN.src === s) VN.src = null; ok(meu === VN.seq); }; VN.src = s; s.start(); const t0 = ctx.currentTime, f = Voz.frases[i], atraso = ctx.outputLatency || ctx.baseLatency || 0; if (f && window.Cinema) Cinema.segue(temposDasPalavras(textoCap(L.cap).slice(f.a, f.b), f.a, r), () => ctx.currentTime - t0 - atraso, () => VN.src === s); });
   },
   para() { // interrompe: o que estava na fila e ainda não ficou pronto é descartado
     VN.seq++; VN.w?.postMessage({ tipo: 'gen', gen: VN.seq });
@@ -364,7 +366,7 @@ const VN = {
   }
 };
 window.VN = VN;
-function calaVoz() { try { speechSynthesis.cancel(); } catch { } VN.para(); }
+function calaVoz() { try { speechSynthesis.cancel(); } catch { } VN.para(); window.Cinema?.apaga(); }
 async function escolheVoz(v) {
   if (v.startsWith('piper:')) { VN.liga(); if (!await VN.baixa(v.slice(6))) return; }
   conf.voz = v; salvaConf(); if (Voz.ativo) { calaVoz(); atualizaVozUI(); if (!Voz.pausado) falaFrase(); }
@@ -388,6 +390,7 @@ function falaFrase() {
   if (!Voz.ativo || Voz.pausado) return;
   const f = Voz.frases[Voz.i]; if (!f) return proximoCapVoz();
   const segue = () => { try { CSS.highlights.set('voz', new Highlight(rangeDe(f.a, f.b))); } catch { } const col = colDoOff(f.a); if (col >= L.pag + L.n || col < L.pag) { L.pag = Math.floor(col / L.n) * L.n; anima(col > L.pag ? 1 : -1, () => posiciona()).then(() => { registraLeitura(); salvaPos(); }); } };
+  window.Cinema?.apaga(); window.Cinema?.frase(Voz.i);
   if (VN.usando()) { // voz natural: toca esta frase e já vai preparando as próximas
     if (VN.src) VN.para();
     const meu = VN.seq, i = Voz.i; Voz.u = null; segue();
@@ -401,6 +404,7 @@ function falaFrase() {
   u.voice = vs.find(v => v.name === conf.voz) || vs[0] || null; u.lang = u.voice?.lang || L.livro.lang || 'pt-BR'; u.rate = conf.vozVel;
   u.onend = () => { if (Voz.u === u && Voz.ativo && !Voz.pausado) { Voz.i++; if (Sono.acabou()) { pararVoz(); Sono.dorme(); return; } falaFrase(); } };
   u.onerror = e => { if (Voz.u === u && !/interrupted|canceled/.test(e.error)) { Voz.i++; setTimeout(falaFrase, 50); } };
+  u.onboundary = e => { if (Voz.u !== u || e.name !== "word" || !window.Cinema) return; const n = e.charLength || (textoCap(L.cap).slice(f.a + e.charIndex, f.b).match(/^\S+/)?.[0].length || 1); Cinema.acende(f.a + e.charIndex, f.a + e.charIndex + n); };
   Voz.u = u; segue();
   speechSynthesis.speak(u);
 }
@@ -410,9 +414,9 @@ async function proximoCapVoz() {
   await anima(1, async () => { await carregaCap(L.cap + 1); L.pag = 0; posiciona(); });
   Voz.frases = frasesDoCap(); Voz.i = 0; salvaPos(); atualizaVozUI(); falaFrase();
 }
-function pararVoz() { if (!Voz.ativo) return; Voz.ativo = false; Voz.u = null; calaVoz(); try { CSS.highlights.delete('voz'); } catch { } $('#voz').hidden = true; }
-function atualizaVozUI() { const v = vozes().find(x => x.name === conf.voz) || vozes()[0]; $('#vzInfo').textContent = `${VN.usando() ? VN.nome() + ' (natural)' : v ? v.name.replace(/Microsoft |Google |\(.*?\)|Online|Natural/g, '').trim() : 'voz do sistema'} · ${L.cont.caps[L.cap].t || ''}`; $('#vzVel').textContent = conf.vozVel.toFixed(1).replace('.', ',') + '×'; $('#vzPlay use').setAttribute('href', Voz.pausado ? '#i-play' : '#i-pausa'); }
-$('#vzPlay').onclick = () => { Voz.pausado = !Voz.pausado; if (VN.usando()) VN.liga(); if (Voz.pausado) calaVoz(); else falaFrase(); atualizaVozUI(); };
+function pararVoz() { if (!Voz.ativo) return; Voz.ativo = false; Voz.u = null; calaVoz(); try { CSS.highlights.delete('voz'); } catch { } window.Cinema?.para(); $('#voz').hidden = true; }
+function atualizaVozUI() { const v = vozes().find(x => x.name === conf.voz) || vozes()[0]; $('#vzInfo').textContent = `${VN.usando() ? VN.nome() + ' (natural)' : v ? v.name.replace(/Microsoft |Google |\(.*?\)|Online|Natural/g, '').trim() : 'voz do sistema'} · ${L.cont.caps[L.cap].t || ''}`; $('#vzVel').textContent = conf.vozVel.toFixed(1).replace('.', ',') + '×'; $('#vzPlay use').setAttribute('href', Voz.pausado ? '#i-play' : '#i-pausa'); window.Cinema?.mostra(); }
+$('#vzPlay').onclick = () => { Voz.pausado = !Voz.pausado; if (VN.usando()) VN.liga(); if (Voz.pausado) { calaVoz(); window.Cinema?.para(); } else falaFrase(); atualizaVozUI(); };
 $('#vzPara').onclick = pararVoz;
 $('#vzMenos').onclick = () => { conf.vozVel = Math.max(.5, +(conf.vozVel - .1).toFixed(1)); salvaConf(); atualizaVozUI(); if (!Voz.pausado) falaFrase(); };
 $('#vzMais').onclick = () => { conf.vozVel = Math.min(3, +(conf.vozVel + .1).toFixed(1)); salvaConf(); atualizaVozUI(); if (!Voz.pausado) falaFrase(); };
@@ -532,7 +536,7 @@ function mostraTermo(c, e) {
 }
 
 /* ---------------- sons (gerados aqui, nenhum arquivo de áudio) ---------------- */
-const SONS = [['chuva', '🌧️', 'Chuva'], ['tempestade', '⛈️', 'Tempestade'], ['lareira', '🔥', 'Lareira'], ['mar', '🌊', 'Mar']];
+const SONS = [['chuva', '🌧️', 'Chuva'], ['tempestade', '⛈️', 'Tempestade'], ['lareira', '🔥', 'Lareira'], ['mar', '🌊', 'Mar'], ['noite', '🌙', 'Noite'], ['vento', '🍃', 'Vento'], ['passaros', '🐦', 'Pássaros'], ['rua', '🐎', 'Rua antiga']];
 const Som = { ctx: null, ativo: null, master: null, fontes: [], timers: [], vol: +(localStorage.getItem('cabeceira.somVol') || .55) };
 function ctxAudio() { if (!Som.ctx) Som.ctx = new (window.AudioContext || window.webkitAudioContext)(); if (Som.ctx.state === 'suspended') Som.ctx.resume(); return Som.ctx; }
 const _ruidos = {};
@@ -563,12 +567,17 @@ function estalo(destino, { freq = 3000, dur = .012, vol = .3, tipo = 'highpass' 
   s.connect(f); f.connect(g); g.connect(destino); s.start(t, Math.random() * 4, dur + .05);
 }
 function agenda(fn, min, max) { const tick = () => { if (!Som.ativo) return; fn(); Som.timers.push(setTimeout(tick, min + Math.random() * (max - min))); }; Som.timers.push(setTimeout(tick, min)); }
-function tocaSom(qual) {
+// uma nota curta que sobe ou desce (grilo, passarinho)
+function apito(destino, { de, para = de, dur = .08, vol = .05, em = 0, lado = 0 }) {
+  const c = ctxAudio(), t = c.currentTime + em, o = c.createOscillator(), g = c.createGain(), p = c.createStereoPanner(); o.frequency.setValueAtTime(de, t); o.frequency.exponentialRampToValueAtTime(para, t + dur); p.pan.value = lado;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + dur * .25); g.gain.linearRampToValueAtTime(0, t + dur); o.connect(g); g.connect(p); p.connect(destino); o.start(t); o.stop(t + dur + .02);
+}
+function tocaSom(qual, forca = 1) {
   const ctx = Som.ctx;
   if (Som.master) { const m = Som.master, fs = Som.fontes; m.gain.setTargetAtTime(0, ctx.currentTime, .35); setTimeout(() => { fs.forEach(s => { try { s.stop(); } catch { } }); m.disconnect(); }, 1500); }
   Som.timers.forEach(clearTimeout); Som.timers = []; Som.fontes = []; Som.master = null; Som.ativo = qual;
   if (!qual) return;
-  const c = ctxAudio(), m = c.createGain(); m.gain.value = 0; m.connect(c.destination); m.gain.setTargetAtTime(Som.vol * .9, c.currentTime, .8); Som.master = m;
+  const c = ctxAudio(), m = c.createGain(); m.gain.value = 0; m.connect(c.destination); Som.forca = forca; m.gain.setTargetAtTime(Som.vol * .9 * forca, c.currentTime, forca < 1 ? 1.6 : .8); Som.master = m;
   if (qual === 'chuva' || qual === 'tempestade') {
     laco(ruido('rosa'), m, qual === 'tempestade' ? .9 : .6, [['highpass', 380], ['lowpass', 7500]]);
     laco(ruido('marrom'), m, .25, [['lowpass', 500]]);
@@ -586,6 +595,20 @@ function tocaSom(qual) {
     const { g } = laco(ruido('rosa'), m, .1, [['lowpass', 1100]]); laco(ruido('marrom'), m, .2, [['lowpass', 300]]);
     const onda = () => { if (!Som.ativo) return; const t = c.currentTime, sobe = 2.5 + Math.random() * 2, desce = 3.5 + Math.random() * 3, pico = .7 + Math.random() * .6; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(pico, t + sobe); g.gain.linearRampToValueAtTime(.08, t + sobe + desce); Som.timers.push(setTimeout(onda, (sobe + desce) * 1000 - 200)); };
     onda();
+  } else if (qual === 'noite') {
+    laco(ruido('marrom'), m, .22, [['lowpass', 260]]); laco(ruido('rosa'), m, .03, [['bandpass', 5200, 2]]);
+    for (const [f, lado, a, b] of [[4300, -.6, 900, 1700], [4750, .5, 1300, 2600], [3900, .1, 3000, 7000]]) agenda(() => { const n = 3 + Math.floor(Math.random() * 3); for (let k = 0; k < n; k++) apito(m, { de: f, dur: .045, vol: .035, em: k * .07, lado }); }, a, b);
+  } else if (qual === 'vento') {
+    laco(ruido('marrom'), m, .35, [['lowpass', 300]]); const { g } = laco(ruido('rosa'), m, .25, [['bandpass', 520, .8]]);
+    const { g: g2 } = laco(ruido('rosa'), m, .05, [['bandpass', 1150, 3]]);
+    const sopra = () => { const t = c.currentTime, d = 2 + Math.random() * 4, k = Math.random(); g.gain.setTargetAtTime(.12 + k * .6, t, d / 3); g2.gain.setTargetAtTime(k * k * .3, t, d / 3); }; sopra(); agenda(sopra, 1800, 5000);
+  } else if (qual === 'passaros') {
+    laco(ruido('rosa'), m, .06, [['lowpass', 900]]);
+    agenda(() => { const f = 2300 + Math.random() * 2400, n = 1 + Math.floor(Math.random() * 6), lado = Math.random() * 1.6 - .8, v = .015 + Math.random() * .05, sobe = Math.random() < .5; for (let k = 0; k < n; k++) apito(m, { de: f * (1 + Math.random() * .08), para: f * (sobe ? 1.35 : .72), dur: .06 + Math.random() * .09, vol: v, em: k * (.11 + Math.random() * .05), lado }); }, 500, 2600);
+  } else if (qual === 'rua') {
+    laco(ruido('marrom'), m, .4, [['lowpass', 420]]); laco(ruido('rosa'), m, .035, [['bandpass', 700, .7]]);
+    agenda(() => { const n = 8 + Math.floor(Math.random() * 12), p = 250 + Math.random() * 90, m2 = c.createGain(); m2.connect(m); const t = c.currentTime, d = n * p / 1000; m2.gain.setValueAtTime(.05, t); m2.gain.linearRampToValueAtTime(.8, t + d / 2); m2.gain.linearRampToValueAtTime(.03, t + d); // o cavalo vem e vai
+      for (let k = 0; k < n; k++) Som.timers.push(setTimeout(() => { if (Som.master === m) estalo(m2, { freq: k % 2 ? 780 : 620, dur: .05, vol: .8, tipo: 'bandpass' }); }, k * p)); }, 5000, 15000);
   }
 }
 function somPagina(d) {

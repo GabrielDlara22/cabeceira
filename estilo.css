@@ -196,7 +196,9 @@ mark.hl { color: inherit; background: var(--hl-amarelo); border-radius: 2px; pad
 mark.hl.verde { background: var(--hl-verde) } mark.hl.azul { background: var(--hl-azul) } mark.hl.rosa { background: var(--hl-rosa) }
 mark.hl.sublinhado { background: none; text-decoration: underline 2px var(--acento); text-underline-offset: .22em }
 mark.hl.tem-nota.ultimo::after { content: '✎'; font-size: .62em; vertical-align: super; color: var(--acento); margin-left: 1px; font-style: normal }
-::highlight(voz) { background-color: var(--hl-voz) }
+::highlight(voz) { background-color: color-mix(in srgb, var(--hl-voz) 55%, transparent) }
+::highlight(palavra) { background-color: var(--acento); color: var(--papel) }
+#vzCine span { font-size: 18px; line-height: 1; filter: grayscale(1); opacity: .55 } #vzCine.on span { filter: none; opacity: 1 }
 ::highlight(busca) { background-color: rgba(255, 140, 0, .5); color: inherit }
 
 .cab, .folio { position: absolute; width: var(--wp); text-align: center; color: var(--tinta2); font-size: 11.5px; letter-spacing: .1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 var(--mx); pointer-events: none; font-family: var(--fonte); z-index: 1 }

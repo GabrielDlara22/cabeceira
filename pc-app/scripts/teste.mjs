@@ -177,6 +177,35 @@ const PARTES = {
     await p.click('#bt3d'); await p.waitForSelector('#quarto.pronto'); await parado(); await p.screenshot({ path: join(telas, '3d-celular.png') }); await p.keyboard.press('Escape'); certo(!(await p.$('#quarto')), 'Esc volta para a estante comum');
     semErros(erros, 'nenhum erro na página'); await e.close();
   },
+  // audiolivro de cinema: tempo real de cada palavra, som que muda com a cena, e cada som de fundo (baixa uns 90 MB)
+  async cinema() {
+    const { e, p, erros } = await abre(novaPasta(), [], { internet: true }); await p.evaluate(() => { document.querySelector('#dlg').close(); conf.voz = 'piper:pt_BR-faber-medium'; salvaConf(); VN.liga(); return Promise.all([VN.pede({ tipo: 'prepara', voz: VN.id() }), exemplo()]); }); await lendo(p);
+    // o silêncio de cada vírgula tem que cair entre duas palavras, onde os tempos dizem
+    const r = await p.evaluate(async () => {
+      const txt = 'Primeiro veio a chuva, depois o vento, enfim o silêncio.', erro = []; let f;
+      for (let v = 0; v < 12; v++) { // a voz varia um pouco a cada fala: mede várias
+        f = await VN.pede({ tipo: 'fala', voz: VN.id(), texto: txt, vel: 1, gen: VN.seq }); const pal = temposDasPalavras(txt, 0, f), n = Math.round(f.sr * .01), en = [];
+        for (let i = 0; i + n <= f.pcm.length; i += n) { let s = 0; for (let k = i; k < i + n; k++) s += f.pcm[k] ** 2; en.push(Math.sqrt(s / n)); }
+        const pico = Math.max(...en), pausas = []; for (let i = 0, a = -1; i <= en.length; i++) { if (i < en.length && en[i] < pico * .05) { if (a < 0) a = i; } else if (a >= 0) { if (i - a >= 5) pausas.push(i * .01); a = -1; } }
+        for (const w of ['depois', 'enfim']) { const t = pal.find(x => txt.slice(x.a, x.b).startsWith(w)).t, d = pausas.map(x => t - x).sort((a, b) => Math.abs(a) - Math.abs(b))[0]; erro.push(d ?? 9); }
+      }
+      erro.sort((a, b) => Math.abs(a) - Math.abs(b));
+      const tx = textoCap(4), fr = [...tx.matchAll(/[^.!?…]+[.!?…]+/g)].slice(0, 25).map(x => x[0].trim()); let iguais = 0, ordem = true, ms = 0, seg = 0;
+      for (const s of fr) { const q = await VN.pede({ tipo: 'fala', voz: VN.id(), texto: s, vel: 1, gen: VN.seq }), w = temposDasPalavras(s, 0, q); ms += q.ms; seg += q.pcm.length / q.sr; if (q.grupos?.length === w.length) iguais++; if (w.some((x, i) => i && x.t < w[i - 1].t) || w.at(-1).t > q.pcm.length / q.sr) ordem = false; }
+      return { tem: !!f.grupos, erro, iguais, n: fr.length, ordem, vezes: seg / ms * 1000 };
+    });
+    certo(r.tem, 'o modelo devolve a duração dos fonemas'); const ms = r.erro.map(x => Math.round(x * 1000)); certo(Math.abs(ms[12]) < 60 && Math.abs(ms[21]) < 150, `palavra acende na hora: erro mediano ${ms[12]} ms, 9 em cada 10 até ${ms[21]} ms (todos: ${ms.join(' ')})`); certo(r.ordem, `tempos em ordem; ${r.iguais} de ${r.n} frases batem palavra por palavra; fala ${r.vezes.toFixed(1)}× mais rápido que o tempo real`);
+    const sons = await p.evaluate(async () => { const o = {}; Som.vol = .55; for (const [k] of SONS) { tocaSom(k); const a = Som.ctx.createAnalyser(); a.fftSize = 32768; Som.master.connect(a); const d = new Float32Array(32768); let s = 0, c = 0, mx = 0; for (let i = 0; i < 5; i++) { await espera(700); a.getFloatTimeDomainData(d); for (const v of d) { s += v * v; mx = Math.max(mx, Math.abs(v)); c++; } } o[k] = [+Math.sqrt(s / c).toFixed(4), +mx.toFixed(2)]; } tocaSom(null); return o; });
+    certo(Object.values(sons).every(([rms, mx]) => rms > .001 && mx < 1.2), 'todos os sons tocam sem estourar: ' + JSON.stringify(sons));
+    await p.evaluate(async () => { // um capítulo com chuva para a cena
+      const c = L.cont.caps[L.cap]; c.html = '<h2>Teste</h2><p>Era uma tarde comum na cidade. Ele abriu o livro com calma.</p><p>Lá fora chovia forte. A chuva batia nos vidros e a goteira pingava na sala. O aguaceiro não parava.</p>' + '<p>Depois conversaram sobre negócios e contas da casa, sem pressa nenhuma.</p>'.repeat(20); L.txt.delete(L.cap); await carregaCap(L.cap); L.pag = 0; posiciona(); });
+    await p.evaluate(() => { window.__acesas = []; const t0 = performance.now(), ac = Cinema.acende; Cinema.acende = function (a, b) { __acesas.push([Math.round(performance.now() - t0), textoCap(L.cap).slice(a, b)]); return ac.call(this, a, b); }; return Cinema.comeca(); }); await espera(p, () => CSS.highlights.get('palavra')); await p.waitForTimeout(6000); const vistas = await p.evaluate(() => __acesas); console.log('   ' + vistas.map(v => v.join(' ')).join(' | ')); const fala = vistas.map(v => v[1]).join(' '); certo(fala.startsWith('Teste Era uma tarde comum na cidade. Ele abriu o livro'), 'acende todas as palavras, na ordem');
+    await espera(p, () => Som.ativo === 'chuva', null, 25000); certo(true, 'começou a chover junto com a história'); await p.waitForTimeout(500); await p.screenshot({ path: join(telas, 'cinema.png') });
+    await p.click('#vzPlay'); certo(await p.evaluate(() => !Som.ativo && !CSS.highlights.get('palavra')), 'pausar cala o fundo'); await p.click('#vzPlay'); await espera(p, () => Som.ativo === 'chuva', null, 15000);
+    await p.evaluate(() => { Voz.i = Voz.frases.length - 3; falaFrase(); }); await espera(p, () => !Som.ativo, null, 8000); certo(true, 'a chuva para quando o assunto muda');
+    certo(await p.evaluate(() => { tocaSom('lareira'); Cinema.poe('mar'); const ok = Som.ativo === 'lareira'; pararVoz(); return ok && Som.ativo === 'lareira'; }), 'som escolhido pela pessoa não é trocado');
+    semErros(erros, 'nenhum erro na página'); await e.close();
+  },
   // vozes do Windows e voz natural (esta baixa uns 90 MB)
   async voz() {
     const d = novaPasta(); let { e, p, erros } = await abre(d, [], { internet: true });
