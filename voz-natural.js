@@ -97,7 +97,7 @@ async function fala(voz, texto, vel, lg) {
     if (!b.some(c => /\p{L}/u.test(c))) continue;
     const n = b.length, ids = [0, ...b.map(c => vocab[c]), 0];
     const { pcm, dur } = await calcula(ids, est.slice(n * 256, n * 256 + 256), Math.max(.5, Math.min(3, vel || 1))); pcms.push(pcm);
-    if (dur) { const k = 600 / SR; let x = t + dur[0] * k, g = null; b.forEach((c, i) => { const d = dur[i + 1] * k; if (c === ' ') g = null; else if (/[\p{L}\p{M}ˈˌː]/u.test(c)) { if (!g) grupos.push(g = [x, x, 0]); g[1] = x + d; g[2]++; } x += d; }); } else exato = false;
+    if (dur) { const k = 600 / SR; let x = t + dur[0] * k - .04, g = null; /* o som sai uns 40 ms antes do que a conta do modelo diz */ b.forEach((c, i) => { const d = dur[i + 1] * k; if (c === ' ') g = null; else if (/[\p{L}\p{M}ˈˌː]/u.test(c)) { if (!g) grupos.push(g = [x, x, 0]); g[1] = x + d; g[2]++; } x += d; }); } else exato = false;
     t += pcm.length / SR;
   }
   const pcm = new Float32Array(pcms.reduce((x, p) => x + p.length, 0)); let o = 0; for (const p of pcms) { pcm.set(p, o); o += p.length; }
