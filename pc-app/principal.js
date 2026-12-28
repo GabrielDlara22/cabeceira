@@ -4,7 +4,7 @@
    Mostra o mesmo site, com tudo embutido, e cuida do que é do Windows:
    janela, "Abrir com", salvar arquivo, lembrete, teclas de mídia e atualização.
    ========================================================= */
-const { app, BrowserWindow, protocol, ipcMain, utilityProcess, dialog, shell, Menu, Tray, Notification, globalShortcut, powerSaveBlocker, nativeTheme, screen, session } = require('electron');
+const { app, BrowserWindow, protocol, ipcMain, dialog, shell, Menu, Tray, Notification, powerSaveBlocker, nativeTheme, screen, session } = require('electron');
 const fs = require('node:fs'), path = require('node:path');
 
 const WWW = path.join(__dirname, 'www'), ORIGEM = 'app://cabeceira';
@@ -12,6 +12,7 @@ const ICONE = path.join(WWW, 'icone-512.png');
 const EXT_LIVRO = /\.(pdf|epub|mobi|azw3?|prc|fb2|docx|txt|cbz|cabeceira)$/i;
 const PASTA_PORTATIL = process.env.PORTABLE_EXECUTABLE_DIR;
 const TESTE = !!process.env.CABECEIRA_TESTE; // nos testes nada é gravado fora da pasta de dados
+if (TESTE) process.on('uncaughtException', e => console.error('[erro do programa] ' + String(e?.stack || e).replace(/\s*\n\s*/g, ' ◂ '))); // o teste lê isto e reprova
 
 app.setAppUserModelId('io.github.gabrieldlara22.cabeceira');
 
@@ -23,7 +24,6 @@ else if (PASTA_PORTATIL) {
   try { fs.mkdirSync(p, { recursive: true }); fs.accessSync(p, fs.constants.W_OK); app.setPath('userData', p); } catch { /* pasta protegida: usa o lugar padrão */ }
 }
 
-app.commandLine.appendSwitch('enable-features', 'SharedArrayBuffer'); // vários núcleos para a voz, se o motor nativo falhar
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } }]);
 
 const unica = app.requestSingleInstanceLock();
@@ -111,7 +111,7 @@ function abreJanela() {
     ipcMain.once('podeFechar', fim); setTimeout(fim, 2000);
     j.webContents.send('fechando');
   });
-  j.on('closed', () => { ipcMain.removeAllListeners('podeFechar'); janela = null; paginaPronta = false; telaAcesa(false); teclasDeMidia(false); });
+  j.on('closed', () => { ipcMain.removeAllListeners('podeFechar'); janela = null; paginaPronta = false; telaAcesa(false); });
 
   const w = j.webContents;
   w.setWindowOpenHandler(({ url }) => { paraFora(url); return { action: 'deny' }; });
@@ -164,33 +164,6 @@ recebe('tema', (cor, escuro) => {
   if (!/^#[\da-f]{6}$/i.test(cor)) return;
   pref.cor = cor; pref.escuro = escuro; salvaPref();
   nativeTheme.themeSource = escuro ? 'dark' : 'light'; janela?.setBackgroundColor(cor);
-});
-
-// teclas de mídia do teclado e do fone: só enquanto a voz está lendo
-const MIDIA = { MediaPlayPause: 'alterna', MediaNextTrack: 'proxima', MediaPreviousTrack: 'anterior', MediaStop: 'parar' };
-function teclasDeMidia(liga) {
-  for (const [tecla, acao] of Object.entries(MIDIA)) {
-    if (!liga) globalShortcut.unregister(tecla);
-    else if (!globalShortcut.isRegistered(tecla)) globalShortcut.register(tecla, () => janela?.webContents.send('midia', acao));
-  }
-}
-recebe('voz', teclasDeMidia);
-
-/* ---------------- voz natural ----------------
-   O cálculo fica num processo à parte (motor-voz.js), que é encerrado depois de uns minutos sem uso. */
-let motor = null, nMotor = 0, folga = null; const falas = new Map();
-function ligaMotor() {
-  if (motor) return motor;
-  const m = motor = utilityProcess.fork(path.join(__dirname, 'motor-voz.js'), [], { serviceName: 'Cabeceira voz' });
-  m.on('message', r => { const f = falas.get(r.id); falas.delete(r.id); f?.(r); });
-  m.on('exit', () => { if (motor === m) motor = null; for (const f of falas.values()) f({ erro: 'o motor da voz fechou' }); falas.clear(); });
-  return m;
-}
-ipcMain.handle('motorVoz', (e, d) => {
-  if (!daPagina(e)) return { erro: 'recusado' };
-  const m = {}; if (d?.ids) { m.ids = Array.from(d.ids, Number); m.estilo = Float32Array.from(d.estilo || []); m.vel = Math.max(.5, Math.min(3, +d.vel || 1)); if (m.ids.length > 512 || m.estilo.length !== 256 || m.ids.some(x => !Number.isInteger(x) || x < 0 || x > 177)) return { erro: 'pedido inválido' }; }
-  clearTimeout(folga); folga = setTimeout(() => { if (!falas.size) motor?.kill(); }, 5 * 60e3);
-  return new Promise(ok => { m.id = ++nMotor; falas.set(m.id, ok); ligaMotor().postMessage(m); });
 });
 
 /* ---------------- lembrete diário ----------------
@@ -256,7 +229,6 @@ if (unica) {
   app.on('second-instance', (_, args, pasta) => { fila.push(...livrosDe(args, pasta)); if (args.includes('--escondido')) return; abreJanela(); mandaArquivos(); });
   app.on('window-all-closed', () => { if (!atualizando && (saindo || !comLembrete())) app.quit(); });
   app.on('before-quit', () => { saindo = true; });
-  app.on('will-quit', () => { globalShortcut.unregisterAll(); motor?.kill(); });
   Menu.setApplicationMenu(null);
   app.whenReady().then(() => {
     protocol.handle('app', serve);

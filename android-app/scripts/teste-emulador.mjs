@@ -1,5 +1,5 @@
 // Testa o APK num emulador Android (roda no GitHub Actions).
-// Abre o app, lê o livro de exemplo, vira páginas, testa voz, dicionário, tema, tela cheia,
+// Abre o app, lê o livro de exemplo, vira páginas, testa dicionário, tema, tela cheia,
 // salvar em Downloads, "Abrir com" e o botão voltar. Tira fotos da tela em telas/.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -68,7 +68,7 @@ try {
   // recarrega para pegar também os erros do carregamento
   await js('location.reload()'); await espera(8000);
 
-  log('ambiente:', await js(`return { nativo: !!window.Capacitor?.isNativePlatform?.(), android: document.documentElement.classList.contains('app-android'), voz: typeof speechSynthesis, tela: innerWidth + 'x' + innerHeight, webview: navigator.userAgent.match(/Chrome\\/[\\d.]+/)?.[0] }`));
+  log('ambiente:', await js(`return { nativo: !!window.Capacitor?.isNativePlatform?.(), android: document.documentElement.classList.contains('app-android'), tela: innerWidth + 'x' + innerHeight, webview: navigator.userAgent.match(/Chrome\\/[\\d.]+/)?.[0] }`));
   log('letras:', await js(`await document.fonts.ready; await Promise.all(['Literata Variable','Inter Variable','EB Garamond Variable'].map(f => document.fonts.load('16px "' + f + '"'))); return [...new Set([...document.fonts].filter(f => f.status === 'loaded').map(f => f.family))]`));
   log('bibliotecas:', await js(`await pdfjs(); await script(LIB.fflate); return { pdfjs: typeof pdfjsLib, fflate: typeof fflate, de: LIB.pdf }`));
   log('erros ao abrir:', erros.length ? erros : 'nenhum');
@@ -82,7 +82,6 @@ try {
   foto('04-menu');
   log('dicionario:', await js(`alternaUI(false); await abreDicionario('livro', { top: 300, bottom: 320, left: 100, width: 50, right: 150, height: 20 }); await espera(6000); return document.querySelector('#pop')?.innerText.slice(0, 160)`));
   foto('05-dicionario');
-  log('voz:', await js(`document.querySelector('#pop').hidden = true; const v = speechSynthesis.getVoices().length; await iniciaVoz(); await espera(5000); const s = { vozes: v, falando: speechSynthesis.speaking, player: !document.querySelector('#voz').hidden, frase: Voz.i }; await espera(4000); s.fraseDepois = Voz.i; pararVoz(); return s`));
   log('noite:', await js(`conf.tema = 'noite'; salvaConf(); aplicaAparencia(true); await espera(1500); return document.querySelector('meta[name=theme-color]').content`));
   foto('06-noite');
   log('tela cheia:', await js(`telaCheia(); await espera(1500); return innerWidth + 'x' + innerHeight`));

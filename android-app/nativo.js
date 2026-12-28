@@ -2,14 +2,14 @@
 /* =========================================================
    Cabeceira · ponte com o Android (só roda dentro do app)
    Troca o que o WebView não tem pelo jeito nativo:
-   voz, salvar/compartilhar, tela acesa, tela cheia e "Abrir com".
+   salvar/compartilhar, tela acesa, tela cheia e "Abrir com".
    ========================================================= */
 (() => {
   const C = window.Capacitor;
   if (!C?.isNativePlatform?.()) return;
   document.documentElement.classList.add('app-android');
   if (typeof C.registerPlugin !== 'function') { console.error('Cabeceira: núcleo do Capacitor (vendor/capacitor.js) não carregou'); return; }
-  const N = C.registerPlugin('Cabeceira'), TTS = C.registerPlugin('TextToSpeech'), App = C.registerPlugin('App');
+  const N = C.registerPlugin('Cabeceira'), App = C.registerPlugin('App');
 
   // botão "voltar" do Android: fecha o que estiver por cima; no livro, volta à estante; na estante, minimiza
   App.addListener('backButton', () => {
@@ -46,75 +46,13 @@
   let imersivo = false;
   window.telaCheia = () => { imersivo = !imersivo; N.imersivo({ ligado: imersivo }).catch(() => { }); };
 
-  // voz: o WebView do Android não tem speechSynthesis, então usamos a voz do sistema pelo plugin
-  let vozesN = [];
-  const carregaVozes = () => TTS.getSupportedVoices().then(r => { vozesN = (r.voices || []).map((v, i) => ({ i, name: v.name || v.voiceURI || `Voz ${i + 1}`, lang: (v.lang || '').replace('_', '-'), voiceURI: v.voiceURI, default: !!v.default })); }).catch(() => { });
-  carregaVozes();
-  let atual = null;
-  class Fala { constructor(t) { this.text = t; this.lang = 'pt-BR'; this.rate = 1; this.voice = null; this.onend = null; this.onerror = null; } }
-  const voz = {
-    getVoices: () => vozesN,
-    onvoiceschanged: null,
-    get speaking() { return !!atual; },
-    speak(u) {
-      atual = u;
-      const op = { text: u.text, lang: u.voice?.lang || u.lang || 'pt-BR', rate: u.rate || 1, pitch: 1, volume: 1, queueStrategy: 0 };
-      if (u.voice && Number.isInteger(u.voice.i)) op.voice = u.voice.i;
-      TTS.speak(op).then(() => { if (atual === u) { atual = null; u.onend?.({}); } })
-        .catch(e => { if (atual === u) { atual = null; u.onerror?.({ error: String(e?.message || e) }); } });
-    },
-    cancel() { const u = atual; atual = null; TTS.stop().catch(() => { }); if (u) u.onerror?.({ error: 'interrupted' }); },
-    pause() { this.cancel(); }, resume() { }
-  };
-  Object.defineProperty(window, 'speechSynthesis', { value: voz, configurable: true });
-  window.SpeechSynthesisUtterance = Fala;
-  // voz natural: o cálculo roda no motor nativo do Android (MotorVoz.java)
-  window.MotorVoz = async ({ ids, estilo, vel }) => {
-    const r = await N.motorVoz(ids ? { ids: Array.from(ids), estilo: Array.from(estilo), vel } : {}); if (!ids) return {};
-    const b = atob(r.pcm), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
-    return { pcm: Float32Array.from(new Int16Array(u.buffer), v => v / 32768), dur: r.dur };
-  };
-  // se não tiver voz em português, oferece instalar
-  const iniciaVozOrig = window.iniciaVoz;
-  window.iniciaVoz = async off => {
-    if (!vozesN.length) await carregaVozes();
-    if (!vozesN.length && !VN.usando() && localStorage.getItem('cabeceira.vozNova')) { toast('Instale uma voz em Configurações › Acessibilidade › Texto para fala'); TTS.openInstall?.().catch(() => { }); return; }
-    return iniciaVozOrig(off);
-  };
-
-  // botões de volume viram a página (só com livro aberto, opção ligada e sem a voz lendo: aí o volume volta a ser volume)
+  // botões de volume viram a página (só com livro aberto, e opção ligada)
   N.addListener('volume', ({ dir }) => { if (typeof L !== 'undefined' && L.aberto) { L.ultAtiv = Date.now(); vira(dir); } });
   let volLigado = null;
   setInterval(() => {
-    const quer = typeof L !== 'undefined' && !!L.aberto && conf.volume !== false && !(typeof Voz !== 'undefined' && Voz.ativo && !Voz.pausado) &&!document.querySelector('dialog[open]');
+    const quer = typeof L !== 'undefined' && !!L.aberto && conf.volume !== false && !document.querySelector('dialog[open]');
     if (quer !== volLigado) { volLigado = quer; N.teclasVolume({ ligado: quer }).catch(() => { }); }
   }, 400);
-
-  // voz com a tela apagada: serviço do Android + player na notificação, tela de bloqueio e fone Bluetooth
-  let vozEstado = '';
-  const sincronizaVoz = () => {
-    if (typeof Voz === 'undefined' || typeof L === 'undefined') return;
-    const ligado = !!(Voz.ativo && L.aberto);
-    const titulo = L.livro?.titulo || 'Cabeceira', sub = L.cont?.caps?.[L.cap]?.t || L.livro?.autor || '';
-    const est = ligado ? [titulo, sub, !Voz.pausado].join('|') : '';
-    if (est === vozEstado) return; vozEstado = est;
-    N.vozServico({ ligado, titulo, sub, tocando: !Voz.pausado }).catch(() => { });
-  };
-  setInterval(sincronizaVoz, 500);
-  N.addListener('vozControle', ({ acao }) => {
-    if (typeof Voz === 'undefined' || !Voz.ativo) { if (acao === 'parar') sincronizaVoz(); return; }
-    const playPausa = () => $('#vzPlay').click();
-    if (acao === 'pausar' && !Voz.pausado) playPausa();
-    else if (acao === 'tocar' && Voz.pausado) playPausa();
-    else if (acao === 'parar') pararVoz();
-    else if (acao === 'proxima' || acao === 'anterior') {
-      calaVoz(); Voz.i = Math.max(0, Math.min(Voz.frases.length, Voz.i + (acao === 'proxima' ? 1 : -1)));
-      Voz.pausado = false; atualizaVozUI(); falaFrase();
-    }
-    sincronizaVoz();
-  });
-  // ao fechar o app pela lista de recentes, some com a notificação
-  addEventListener('pagehide', () => N.vozServico({ ligado: false }).catch(() => { }));
 
   // barras do Android com a cor do tema (o site já atualiza a <meta name="theme-color">)
   let corAtual = '';

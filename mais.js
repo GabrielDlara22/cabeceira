@@ -1,7 +1,7 @@
 'use strict';
 /* =========================================================
    Cabeceira · mais: estantes, backup, vocabulário e palavras
-   difíceis, audiolivro em MP3
+   difíceis
    ========================================================= */
 
 /* ---------------- estantes ---------------- */
@@ -109,7 +109,7 @@ async function fazBackup(comLivros) {
       }
     }
     const extra = {};
-    for (let k = 0; k < localStorage.length; k++) { const key = localStorage.key(k); if (/^cabeceira\.(conf|vocab|somVol|dicaVoz)$/.test(key)) extra[key] = localStorage.getItem(key); }
+    for (let k = 0; k < localStorage.length; k++) { const key = localStorage.key(k); if (/^cabeceira\.(conf|vocab|somVol)$/.test(key)) extra[key] = localStorage.getItem(key); }
     arqs['backup.json'] = Z.strToU8(JSON.stringify({ app: 'cabeceira', versao: 1, quando: Date.now(), livros: meta, estados, dias, local: extra, comLivros }));
     prep('Compactando…', '', .9);
     const z = await new Promise((ok, erro) => Z.zip(arqs, { level: 6 }, (e, d) => e ? erro(e) : ok(d)));
@@ -291,49 +291,6 @@ async function alternaDificeis() {
   else marcaDificeis();
 }
 
-/* ---------------- audiolivro: capítulo em MP3 com a voz natural ---------------- */
-const LAME = 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js';
-async function capituloEmMP3() {
-  if (L.modo !== 'livro') return;
-  if (!VN.usando()) {
-    const ok = await dialogo({ titulo: 'Capítulo em áudio (MP3)', html: `<p>Transforma este capítulo num arquivo MP3 com uma <b>voz natural</b>, para ouvir no carro, no fone ou em qualquer player, mesmo com o app fechado.</p><p class="res">${VN.junto ? 'Escolha uma voz natural:' : 'Precisa das vozes naturais baixadas (uns 120 MB, só na primeira vez), e aqui a gravação demora mais que o próprio áudio. Escolha uma:'}</p>`, botoes: [{ t: 'Cancelar', v: false }, { t: 'Escolher a voz', v: true, pri: true }] });
-    if (ok) escolhaDeVoz(); return;
-  }
-  VN.liga(); if (!(await VN.tem(VN.id()).catch(() => ({}))).ok && !await VN.baixa(VN.id())) return;
-  if (Voz.ativo) pararVoz();
-  const titCap = L.cont.caps[L.cap].t || `Capítulo ${L.cap + 1}`;
-  const frases = frasesDoCap(), t = textoCap(L.cap); if (!frases.length) { toast('Este capítulo não tem texto para ler'); return; }
-  let cancelado = false; const telaPedida = (pedeTelaAcesa(), true);
-  try {
-    prep('Gravando o capítulo…', 'preparando', 0);
-    await script(LAME);
-    let enc = null; const partes = [], t0 = Date.now(); let seg = 0;
-    const btn = document.createElement('button'); btn.className = 'btn'; btn.textContent = 'Cancelar'; btn.style.marginTop = '14px'; btn.onclick = () => { cancelado = true; }; $('.prep-caixa').append(btn);
-    for (let i = 0; i < frases.length && !cancelado; i++) {
-      const f = frases[i];
-      const r = await VN.pede({ tipo: 'fala', voz: VN.id(), texto: t.slice(f.a, f.b), vel: conf.vozVel, gen: VN.seq, lingua: (L.livro?.lang || 'pt').slice(0, 2) });
-      if (!enc) enc = new lamejs.Mp3Encoder(1, r.sr, 64);
-      // Float32 → Int16, com uma pausa curta entre as frases
-      const pausa = Math.round(r.sr * (/[.!?…]["'”»]?$/.test(t.slice(f.a, f.b)) ? .32 : .14));
-      const s = new Int16Array(r.pcm.length + pausa); for (let k = 0; k < r.pcm.length; k++) s[k] = Math.max(-1, Math.min(1, r.pcm[k])) * 32767;
-      seg += s.length / r.sr;
-      for (let k = 0; k < s.length; k += 1152) { const b = enc.encodeBuffer(s.subarray(k, k + 1152)); if (b.length) partes.push(new Uint8Array(b)); }
-      const falta = (Date.now() - t0) / (i + 1) * (frases.length - i - 1) / 60000;
-      prep('Gravando o capítulo…', `${titCap} · ${Math.round((i + 1) / frases.length * 100)}%${i > 3 ? ` · falta uns ${fmtMin(falta)}` : ''}`, (i + 1) / frases.length * .98);
-      if (i % 4 === 3) await espera(0);
-    }
-    btn.remove();
-    if (cancelado) { prep(false); toast('Gravação cancelada'); return; }
-    const fim = enc.flush(); if (fim.length) partes.push(new Uint8Array(fim));
-    prep(false);
-    const blob = new Blob(partes, { type: 'audio/mpeg' }), nome = `${L.livro.titulo} - ${String(L.cap + 1).padStart(2, '0')} ${titCap}`.replace(/[\\/:*?"<>|]/g, '_').slice(0, 120) + '.mp3';
-    const v = await dialogo({ titulo: 'Capítulo gravado 🎧', texto: `${titCap}: ${fmtMin(seg / 60)} de áudio (${(blob.size / 1048576).toFixed(1).replace('.', ',')} MB), na voz ${VN.nome()}.`, botoes: [...(podeCompartilhar(new Blob([], { type: 'audio/mpeg' })) ? [{ t: 'Enviar…', v: 'envia' }] : []), { t: 'Salvar MP3', v: 'salva', pri: true }] });
-    if (v === 'envia') await compartilhaArquivo(new File([blob], nome, { type: 'audio/mpeg' }), nome, `${L.livro.titulo} · ${titCap}`);
-    else if (v === 'salva') { await salvaArquivo(blob, nome); toast(window.Capacitor?.isNativePlatform?.() ? 'MP3 salvo em Downloads/Cabeceira' : 'MP3 salvo', 4000); }
-  } catch (e) { console.error(e); prep(false); $('.prep-caixa .btn')?.remove(); await dialogo({ titulo: 'Não consegui gravar o áudio', texto: String(e.message || e) }); }
-  finally { if (telaPedida && !L.aberto) soltaTela(); }
-}
-
 /* ---------------- central de destaques (todos os livros) ---------------- */
 const NOMES_COR = { amarelo: 'Amarelo', verde: 'Verde', azul: 'Azul', rosa: 'Rosa', sublinhado: 'Sublinhado' };
 async function todosDestaques() {
@@ -387,7 +344,7 @@ async function mostraRelembre() {
 }
 
 /* ---------------- virar sozinho ---------------- */
-// "No meu ritmo" usa a sua velocidade de leitura medida; pausa com o menu aberto, painel, voz ou seleção
+// "No meu ritmo" usa a sua velocidade de leitura medida; pausa com o menu aberto, painel ou seleção
 const Auto = { acum: 0, ult: 0, tick: Date.now() };
 function segundosAuto() {
   const v = L.autoVirar; if (!v) return 0;
@@ -407,7 +364,7 @@ setInterval(() => {
   if (!seg) { if (bar) bar.hidden = true; return; }
   if (!bar) { bar = document.createElement('div'); bar.id = 'autoBarra'; bar.innerHTML = '<i></i>'; $('#leitor').append(bar); }
   if (L.tVirada !== Auto.ult) { Auto.ult = L.tVirada; Auto.acum = 0; } // virou na mão: recomeça a contar
-  const parado = document.hidden || document.body.classList.contains('ui') || !$('#painel').hidden || $('#dlg').open || Voz.ativo || !$('#rapida').hidden || L.animando || !!getSelection().toString().trim() || !$('#pop').hidden || !$('#menuSel').hidden;
+  const parado = document.hidden || document.body.classList.contains('ui') || !$('#painel').hidden || $('#dlg').open || !$('#rapida').hidden || L.animando || !!getSelection().toString().trim() || !$('#pop').hidden || !$('#menuSel').hidden;
   bar.hidden = false; bar.classList.toggle('pausa', parado);
   if (!parado) Auto.acum += Math.min(dt, 1000);
   bar.firstChild.style.width = Math.min(100, Auto.acum / (seg * 10)) + '%';
@@ -471,7 +428,7 @@ async function boasVindas() {
     html: `<p>Um leitor que transforma PDF, EPUB, Kindle (MOBI/AZW3), FB2 e Word em um livro de verdade, com páginas para virar.</p>
       <div class="ola">${item('i-mais', 'Traga seus livros', 'Toque em “Adicionar livro”, ou pegue um clássico grátis na biblioteca logo abaixo.')}
       ${item('i-livro', 'Leia do seu jeito', 'Tema, letra, tamanho e cores no botão Aa. Dá até para ter um jeito só para cada livro.')}
-      ${item('i-dic', 'Marque e aprenda', 'Segure uma palavra para destacar, anotar, ver no dicionário ou ouvir em voz alta.')}</div>
+      ${item('i-dic', 'Marque e aprenda', 'Segure uma palavra para destacar, anotar ou ver no dicionário.')}</div>
       <p class="ola-pe">Tudo fica só neste aparelho. Sem conta, sem anúncio.</p>`,
     botoes: [{ t: 'Abrir um livro de exemplo', v: 'ex' }, { t: 'Começar', v: true, pri: true }]
   });
@@ -496,7 +453,7 @@ setTimeout(boasVindas, 900);
 const ATALHOS = [
   ['Ler', [['→  Espaço  PageDown', 'Próxima página'], ['←  Shift+Espaço  PageUp', 'Página anterior'], ['[  ]', 'Capítulo anterior / próximo'], ['Home', 'Começo do capítulo'], ['Roda do mouse', 'Vira a página']]],
   ['Painéis', [['S', 'Sumário'], ['A', 'Aparência'], ['N', 'Destaques e notas'], ['Ctrl+F  /', 'Buscar no livro'], ['M', 'Marcar a página']]],
-  ['Conforto', [['+  −', 'Letra maior / menor'], ['D', 'Dia / noite'], ['V', 'Ler em voz alta (de novo: pausa)'], ['F', 'Tela cheia'], ['Esc', 'Fecha o que estiver aberto · volta à estante']]],
+  ['Conforto', [['+  −', 'Letra maior / menor'], ['D', 'Dia / noite'], ['F', 'Tela cheia'], ['Esc', 'Fecha o que estiver aberto · volta à estante']]],
   ['Na estante', [['Ctrl+O', 'Adicionar livro'], ['Enter', 'Abrir o livro selecionado'], ['?', 'Esta lista']]],
 ];
 function janelaAtalhos() {
@@ -519,8 +476,6 @@ addEventListener('keydown', e => {
     const escuro = ['noite', 'preto'].includes(conf.tema) || document.body.classList.contains('tema-escuro');
     if (escuro) { conf.tema = _temaAntes && !['noite', 'preto'].includes(_temaAntes) ? _temaAntes : 'papel'; } else { _temaAntes = conf.tema; conf.tema = 'noite'; }
     salvaConf(); aplicaAparencia(true); if (!$('#painel').hidden && L.painel === 'aparencia') montaAparencia($('#pCorpo'));
-  } else if (k === 'v') {
-    if (typeof Voz !== 'undefined' && Voz.ativo) $('#vzPlay')?.click(); else iniciaVoz?.();
   }
 });
 // setas discretas nas bordas da página quando o mouse passa (só com mouse)

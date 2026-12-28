@@ -38,7 +38,7 @@ async function abreLivro(id) {
 }
 async function fechaLivro(trocando = false) {
   if (!L.aberto) return;
-  pararVoz?.(); fechaRapida?.(); fechaPaineis(); escondeSel(); $('#ondeParei').hidden = true;
+  fechaRapida?.(); fechaPaineis(); escondeSel(); $('#ondeParei').hidden = true;
   await salvaPos(true);
   L.aberto = false; soltaTela(); saiAjustesDoLivro();
   $('#leitor').hidden = true; document.body.classList.remove('ui');
@@ -409,7 +409,6 @@ async function acaoSel(acao, cor) {
   }
   if (acao === 'copiar') { await navigator.clipboard?.writeText(`“${txt}”\n— ${L.livro.autor ? L.livro.autor + ', ' : ''}${L.livro.titulo}`).catch(() => { }); getSelection().removeAllRanges(); escondeSel(); toast('Copiado, com o nome do livro'); return; }
   if (acao === 'dic') { const r = (dest ? $(`mark[data-d="${dest.id}"]`)?.getBoundingClientRect() : sel.rect); escondeSel(); getSelection().removeAllRanges(); window.dicOff?.(alvo.a); abreDicionario(txt.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, ''), r); return; }
-  if (acao === 'ouvir') { escondeSel(); getSelection().removeAllRanges(); iniciaVoz(alvo.a); return; }
   if (acao === 'imagem') { escondeSel(); getSelection().removeAllRanges(); citacaoImagem(txt); return; }
 }
 
@@ -670,6 +669,6 @@ const Tempo = {
   pagina(n) { this.soma(0, n); }
 };
 setInterval(() => {
-  if (!L.aberto || document.hidden || Date.now() - L.ultAtiv > 150000 && !(window.Voz?.ativo)) return;
+  if (!L.aberto || document.hidden || Date.now() - L.ultAtiv > 150000) return;
   L.est.segundos = (L.est.segundos || 0) + 15; Tempo.soma(15); salvaPos(false, false);
 }, 15000);

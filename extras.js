@@ -1,6 +1,6 @@
 'use strict';
 /* =========================================================
-   Cabeceira · extras: painéis, dicionário, voz, leitura rápida,
+   Cabeceira · extras: painéis, dicionário, leitura rápida,
    personagens, sons, estatísticas, citação em imagem
    ========================================================= */
 
@@ -128,7 +128,7 @@ function montaAparencia(c) {
   $$('[data-conf=alinha]', c).forEach(i => i.checked = conf.alinha === 'justify');
   c.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.reset != null) { const t = conf.tema; Object.assign(conf, PADRAO, { tema: t, ordem: conf.ordem, meta: conf.meta, metaAno: conf.metaAno, voz: conf.voz, vozVel: conf.vozVel, temaMeu: conf.temaMeu, lembrete: conf.lembrete, dificeis: conf.dificeis }); return muda(); }
+    if (b.dataset.reset != null) { const t = conf.tema; Object.assign(conf, PADRAO, { tema: t, ordem: conf.ordem, meta: conf.meta, metaAno: conf.metaAno, temaMeu: conf.temaMeu, lembrete: conf.lembrete, dificeis: conf.dificeis }); return muda(); }
     if (b.dataset.paleta != null) { const [, papel, tinta, acento] = PALETAS[+b.dataset.paleta]; conf.temaMeu = { papel, tinta, acento }; return muda(); }
     if (b.dataset.passo) { conf.tam = Math.max(12, Math.min(36, conf.tam + +b.dataset.passo)); return muda(); }
     if (b.dataset.conf) { const v = b.dataset.val; conf[b.dataset.conf] = isNaN(+v) || v === '' ? v : +v; muda(); }
@@ -168,13 +168,10 @@ async function exportaDestaques(modo) {
 function montaMais(c) {
   const pdfTexto = L.livro.tipo === 'pdf' && L.livro.temTexto, livro = L.modo === 'livro';
   c.innerHTML = `<div class="mais-grade">
-    ${livro ? `<button data-m="voz" class="${Voz.ativo ? 'on' : ''}"><svg><use href="#i-som"/></svg>Ouvir o livro<small>Lê em voz alta e vira as páginas sozinho</small></button>
-      <button data-m="cinema"><svg><use href="#i-som"/></svg>Audiolivro de cinema<small>Voz natural, palavra acesa e som que muda com a cena</small></button>
-    <button data-m="rapida"><svg><use href="#i-raio"/></svg>Leitura rápida<small>Uma palavra por vez, no centro</small></button>
+    ${livro ? `<button data-m="rapida"><svg><use href="#i-raio"/></svg>Leitura rápida<small>Uma palavra por vez, no centro</small></button>
     <button data-m="regua" class="${conf.regua ? 'on' : ''}"><svg><use href="#i-regua"/></svg>Régua de leitura<small>Destaca só as linhas que você está lendo</small></button>
     <button data-m="dificeis" class="${conf.dificeis ? 'on' : ''}"><svg><use href="#i-dic"/></svg>Palavras difíceis<small>Sublinha as pouco comuns; um toque mostra o significado</small></button>
-    ${L.livro.lang === 'pt' && (L.cont.capsOrig || (typeof ehAntigo === 'function' && ehAntigo(textoCap(L.cap) + ' ' + (L.cont.caps[L.cap + 1] ? textoCap(L.cap + 1) : '')))) ? `<button data-m="orto" class="${L.cont.capsOrig ? 'on' : ''}"><svg><use href="#i-livro"/></svg>Ortografia de hoje<small>${L.cont.capsOrig ? 'Ligada: toque para voltar à grafia original' : 'Troca “elle”, “metter”, “pharmacia” pela grafia atual'}</small></button>` : ''}
-    <button data-m="mp3"><svg><use href="#i-baixar"/></svg>Capítulo em áudio<small>Grava este capítulo em MP3 com a voz natural</small></button>
+    ${L.livro.lang === 'pt' && (L.cont.capsOrig || (L.cap >= 0 /* ainda abrindo: não há capítulo */ && typeof ehAntigo === 'function' && ehAntigo(textoCap(L.cap) + ' ' + (L.cont.caps[L.cap + 1] ? textoCap(L.cap + 1) : '')))) ? `<button data-m="orto" class="${L.cont.capsOrig ? 'on' : ''}"><svg><use href="#i-livro"/></svg>Ortografia de hoje<small>${L.cont.capsOrig ? 'Ligada: toque para voltar à grafia original' : 'Troca “elle”, “metter”, “pharmacia” pela grafia atual'}</small></button>` : ''}
     <button data-m="ia"><svg><use href="#i-dic"/></svg>Perguntar ao livro<small>Quem é, o que houve, onde parei. Sem spoiler</small></button>
     <button data-m="xray"><svg><use href="#i-pessoas"/></svg>Personagens e termos<small>Quem aparece, quantas vezes e onde</small></button>` : ''}
     ${pdfTexto ? `<button data-m="modo"><svg><use href="#i-${livro ? 'pdf' : 'livro'}"/></svg>${livro ? 'Ver páginas originais' : 'Ver como livro'}<small>${livro ? 'Do jeito que o PDF foi impresso' : 'Texto que se ajusta à tela'}</small></button>` : ''}
@@ -187,25 +184,22 @@ function montaMais(c) {
   </div>
   <div class="grupo"><label>Sons ambiente</label><div class="sons">${SONS.map(([k, e, n]) => `<button data-som="${k}" class="${Som.ativo === k ? 'on' : ''}"><span>${e}</span>${n}</button>`).join('')}</div>
     <div class="passo" style="margin-top:10px"><span style="font-size:13px;color:var(--tinta2)">Volume</span><input type="range" min="0" max="1" step=".05" value="${Som.vol}" id="somVol"></div></div>
-  <div class="grupo"><label>Temporizador para dormir</label><div class="segm">${[[0, 'Desligado'], [15, '15 min'], [30, '30 min'], [60, '1 hora'], ['cap', 'Fim do capítulo']].map(([v, t]) => `<button data-sono="${v}" class="${String(Sono.modo) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div><div class="res" style="margin-top:6px">Para a voz e os sons quando acabar o tempo${Sono.fim ? ` · termina às ${new Date(Sono.fim).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}</div></div>`;
+  <div class="grupo"><label>Temporizador para dormir</label><div class="segm">${[[0, 'Desligado'], [15, '15 min'], [30, '30 min'], [60, '1 hora']].map(([v, t]) => `<button data-sono="${v}" class="${String(Sono.modo) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div><div class="res" style="margin-top:6px">Para os sons e a virada sozinha quando acabar o tempo${Sono.fim ? ` · termina às ${new Date(Sono.fim).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}</div></div>`;
   c.insertAdjacentHTML('beforeend', `<div class="grupo"><label>Virar a página sozinho</label><div class="segm">${[[0, 'Desligado'], ['ritmo', 'No meu ritmo'], [20, '20 s'], [40, '40 s'], [60, '1 min']].map(([v, t]) => `<button data-auto="${v}" class="${String(L.autoVirar || 0) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div><div class="res" style="margin-top:6px">Pausa sozinho quando você abre o menu ou um painel${L.autoVirar ? ` · agora: a cada ${Math.round(segundosAuto())} s` : ''}</div></div>`);
   c.onclick = async e => {
     const m = e.target.closest('[data-m]')?.dataset.m, s = e.target.closest('[data-som]')?.dataset.som, sn = e.target.closest('[data-sono]')?.dataset.sono;
     const au = e.target.closest('[data-auto]')?.dataset.auto; if (au != null) { ligaAuto(au === 'ritmo' ? 'ritmo' : +au); return montaMais(c); }
     if (s) { tocaSom(Som.ativo === s ? null : s); return montaMais(c); }
-    if (sn != null) { Sono.liga(sn === 'cap' ? 'cap' : +sn); return montaMais(c); }
+    if (sn != null) { Sono.liga(+sn); return montaMais(c); }
     if (!m) return;
-    if (m === 'cinema') return Cinema.comeca();
     if (m === 'ia') return abrePainel('ia');
-    if (m === 'voz') { fechaPaineis(); Voz.ativo ? pararVoz() : iniciaVoz(); }
-    else if (m === 'rapida') { fechaPaineis(); abreRapida(); }
+    if (m === 'rapida') { fechaPaineis(); abreRapida(); }
     else if (m === 'atalhos') { fechaPaineis(); janelaAtalhos(); }
     else if (m === 'orto') { fechaPaineis(); await alternaOrtografia(); }
     else if (m === 'regua') { conf.regua = !conf.regua; salvaConf(); $('#regua').hidden = !conf.regua; posReguaPadrao(); montaMais(c); if (conf.regua) toast(innerWidth < 700 ? 'Toque na linha que está lendo para mover a régua' : 'A régua acompanha o mouse'); }
     else if (m === 'xray') abrePainel('xray');
     else if (m === 'modo') { fechaPaineis(); await trocaModo(); }
     else if (m === 'dificeis') { await alternaDificeis(); montaMais(c); }
-    else if (m === 'mp3') { fechaPaineis(); capituloEmMP3(); }
     else if (m === 'vocab') janelaVocab();
     else if (m === 'ocr') { fechaPaineis(); transformaEscaneado(L.id); }
     else if (m === 'estat') estatisticas();
@@ -291,10 +285,18 @@ async function dicAberto(p) {
   } catch { return null; }
 }
 
-/* ---------------- ouvir (voz) ---------------- */
-const Voz = { ativo: false, pausado: false, frases: [], i: 0, u: null };
-window.Voz = Voz;
-function segmentosDoCap() { // trechos de texto por bloco (parágrafo, título…), para frases não se juntarem
+// vozes que versões antigas baixaram (uns 120 MB): libera o espaço
+try { window.caches?.delete('cabeceira-voz-natural').catch(() => { }); } catch { }
+
+/* ---------------- temporizador para dormir ---------------- */
+const Sono = {
+  modo: 0, fim: 0, t: null,
+  liga(m) { this.modo = m; clearTimeout(this.t); this.fim = m > 0 ? Date.now() + m * 60000 : 0; if (this.fim) this.t = setTimeout(() => this.dorme(), m * 60000 + 500); if (m) toast(`Para em ${m} minutos`); },
+  dorme() { this.modo = 0; this.fim = 0; tocaSom(null); L.autoVirar = 0; /* não segue virando páginas com você dormindo */ toast('Boa noite 🌙 Sua página ficou guardada', 4000); salvaPos(true); }
+};
+
+/* ---------------- leitura rápida (uma palavra por vez) ---------------- */
+function segmentosDoCap() { // trechos de texto por bloco (parágrafo, título…), para um não se juntar com o outro
   const segs = []; let atual = null, blocoAnt = null;
   const { nos, ini } = L.idx;
   for (let k = 0; k < nos.length; k++) {
@@ -304,149 +306,6 @@ function segmentosDoCap() { // trechos de texto por bloco (parágrafo, título�
   }
   if (atual) segs.push(atual); return segs;
 }
-function frasesDoCap() {
-  const t = textoCap(L.cap), out = [];
-  for (const s of segmentosDoCap()) {
-    for (const [ini, fim] of cortaFrases(t.slice(s.a, s.b))) {
-      let a = s.a + ini, b = s.a + fim; while (a < b && /\s/.test(t[a])) a++; while (b > a && /\s/.test(t[b - 1])) b--; if (b - a < 1 || !/[\p{L}\d]/u.test(t.slice(a, b))) continue;
-      while (b - a > 280) { const parte = t.slice(a, a + 260), k = Math.max(parte.lastIndexOf(', '), parte.lastIndexOf('; '), parte.lastIndexOf(' — ')); const corte = k > 80 ? a + k + 1 : a + parte.lastIndexOf(' '); if (corte <= a) break; out.push({ a, b: corte }); a = corte; while (a < b && /\s/.test(t[a])) a++; }
-      out.push({ a, b });
-    }
-  }
-  return out;
-}
-/* voz natural: Kokoro, que roda no próprio aparelho (voz-natural.js, num Worker; no PC e no Android, com o motor nativo) */
-const VN = {
-  motor: d => window.CabeceiraPC?.motorVoz ? CabeceiraPC.motorVoz(d) : MotorVoz(d),
-  get junto() { return !!(window.CabeceiraPC?.motorVoz || window.MotorVoz); }, // no PC e no Android já vem junto e usa o motor nativo; no site precisa baixar e é lenta
-  ritmo: 0, avisou: false, // quantos segundos de fala saem por segundo de cálculo neste aparelho
-  mede(r) { if (!r?.ms) return; const x = r.pcm.length / r.sr / (r.ms / 1000); VN.ritmo = VN.ritmo ? VN.ritmo * .7 + x * .3 : x; if (++VN.falou > 4 && VN.ritmo < 1 && !VN.avisou) { VN.avisou = true; toast('Este aparelho é lento para a voz natural. Se ela travar, toque no nome da voz e escolha uma voz do aparelho', 8000); } },
-  falou: 0,
-  vozes: [{ id: 'kk-pm_alex', n: 'Alex', d: 'homem' }, { id: 'kk-pf_dora', n: 'Dora', d: 'mulher' }, { id: 'kk-pm_santa', n: 'Santa', d: 'homem' }],
-  w: null, n: 0, esperas: new Map(), ctx: null, src: null, seq: 0, fila: new Map(),
-  usando: () => (conf.voz || '').startsWith('piper:'),
-  id: () => conf.voz.slice(6),
-  nome: id => VN.vozes.find(v => v.id === (id || VN.id()))?.n || 'natural',
-  pede(m, prog) {
-    if (!VN.w) { VN.w = new Worker('voz-natural.js'); VN.w.onmessage = ({ data }) => {
-      if (data.nativo) { const w = VN.w, volta = r => w.postMessage({ tipo: 'nativo', n: data.nativo, ...r }); return VN.motor({ ids: data.ids, estilo: data.estilo, vel: data.vel }).then(volta, err => volta({ erro: String(err?.message || err) })); }
-      const e = VN.esperas.get(data.id); if (!e) return; if (data.prog) return e.prog?.(data.prog); VN.esperas.delete(data.id); data.erro ? e.erro(new Error(data.erro)) : e.ok(data); }; }
-    return new Promise((ok, erro) => { const id = ++VN.n; VN.esperas.set(id, { ok, erro, prog }); VN.w.postMessage({ ...m, id }); });
-  },
-  liga() { try { VN.ctx ||= new AudioContext(); if (VN.ctx.state !== 'running') VN.ctx.resume(); } catch { } }, // precisa ser no toque do usuário
-  audio(i) { // áudio da frase i: sintetiza uma vez e guarda (as cinco próximas vão sendo preparadas antes)
-    const f = Voz.frases[i]; if (!f) return Promise.resolve(null);
-    const k = `${L.cap}|${i}|${conf.vozVel}|${conf.voz}`; if (VN.fila.has(k)) return VN.fila.get(k);
-    const p = VN.pede({ tipo: 'fala', voz: VN.id(), texto: textoCap(L.cap).slice(f.a, f.b), vel: conf.vozVel, gen: VN.seq, lingua: (L.livro?.lang || 'pt').slice(0, 2) });
-    p.then(r => { p.ok = true; VN.mede(r); }, () => VN.fila.delete(k)); VN.fila.set(k, p);
-    if (VN.fila.size > 10) for (const kk of [...VN.fila.keys()].slice(0, VN.fila.size - 10)) VN.fila.delete(kk);
-    return p;
-  },
-  async toca(i) {
-    const meu = VN.seq, r = await VN.audio(i);
-    if (meu !== VN.seq) return false; if (!r) return true;
-    VN.liga(); const ctx = VN.ctx, b = ctx.createBuffer(1, r.pcm.length, r.sr); b.copyToChannel(r.pcm, 0);
-    return new Promise(ok => { const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.onended = () => { if (VN.src === s) VN.src = null; ok(meu === VN.seq); }; VN.src = s; s.start(); const t0 = ctx.currentTime, f = Voz.frases[i], atraso = ctx.outputLatency || ctx.baseLatency || 0; if (f && window.Cinema) Cinema.segue(temposDasPalavras(textoCap(L.cap).slice(f.a, f.b), f.a, r), () => ctx.currentTime - t0 - atraso, () => VN.src === s); });
-  },
-  para() { // interrompe: o que estava na fila e ainda não ficou pronto é descartado
-    VN.seq++; VN.w?.postMessage({ tipo: 'gen', gen: VN.seq });
-    for (const [k, p] of VN.fila) if (!p.ok) VN.fila.delete(k);
-    const s = VN.src; VN.src = null; try { s?.stop(); } catch { }
-  },
-  tem: id => VN.pede({ tipo: 'tem', voz: id }),
-  async baixa(id) {
-    const t = await VN.tem(id); if (t.ok) return true;
-    const mb = Math.round(t.falta / 1048576);
-    const sim = await dialogo({ titulo: 'Baixar as vozes naturais?', html: `<p>São vozes feitas por inteligência artificial que rodam <b>dentro do seu aparelho</b> e funcionam sem internet depois de baixadas.</p><p>Tamanho: uns <b>${mb} MB</b>, só uma vez, e já vêm as três. Melhor baixar no Wi-Fi.</p><p class="res">Aqui elas podem demorar entre uma frase e outra. No <b>programa para Windows</b> e no <b>app Android</b> elas são mais rápidas e já vêm junto.</p>`, botoes: [{ t: 'Agora não', v: false }, { t: 'Baixar', v: true, pri: true }] });
-    if (!sim) return false;
-    prep('Baixando a voz natural…', 'Começando…', 0);
-    try {
-      await VN.pede({ tipo: 'prepara', voz: id }, p => prep('Baixando a voz natural…', `${(p.feito / 1048576).toFixed(0)} de ${(p.total / 1048576).toFixed(0)} MB`, p.total ? p.feito / p.total : null));
-      prep(false); toast('Vozes naturais prontas. Funcionam sem internet 🎧', 4000); return true;
-    } catch (e) { prep(false); toast('Não consegui baixar a voz: ' + e.message, 5000); return false; }
-  }
-};
-window.VN = VN;
-// vozes de versões antigas (Faber, Cadu…): no PC e no Android viram a nova; no site, volta a voz do aparelho
-const vozAntiga = () => { if ((conf.voz || '').startsWith('piper:') && !VN.vozes.some(v => 'piper:' + v.id === conf.voz)) { conf.voz = VN.junto ? 'piper:' + VN.vozes[0].id : ''; salvaConf(); } };
-function calaVoz() { try { speechSynthesis.cancel(); } catch { } VN.para(); window.Cinema?.apaga(); }
-async function escolheVoz(v) {
-  if (v.startsWith('piper:')) { VN.liga(); if (!await VN.baixa(v.slice(6))) return; }
-  conf.voz = v; salvaConf(); if (Voz.ativo) { calaVoz(); atualizaVozUI(); if (!Voz.pausado) falaFrase(); }
-}
-function vozes() { if (!('speechSynthesis' in window)) return []; const v = speechSynthesis.getVoices(), lang = (L.livro?.lang || 'pt').slice(0, 2); const da = v.filter(x => x.lang.toLowerCase().startsWith(lang)); const pont = x => (/natural|neural|online|premium|enhanced/i.test(x.name) ? 4 : 0) + (/google/i.test(x.name) ? 2 : 0) + (/br/i.test(x.lang) ? 1 : 0); return da.sort((a, b) => pont(b) - pont(a)); }
-async function iniciaVoz(off) {
-  vozAntiga(); if (L.modo !== 'livro') { toast('A leitura em voz alta funciona no modo livro'); return; }
-  // no PC e no Android, a primeira leitura já começa com a voz natural
-  if (VN.junto && !conf.voz && !localStorage.getItem('cabeceira.vozNova')) { conf.voz = 'piper:' + VN.vozes[0].id; salvaConf(); } try { localStorage.setItem('cabeceira.vozNova', '1'); } catch { }
-  if (VN.usando()) { VN.liga(); if (!(await VN.tem(VN.id()).catch(() => ({}))).ok && !await VN.baixa(VN.id())) { conf.voz = ''; salvaConf(); } }
-  if (!VN.usando()) {
-    if (!('speechSynthesis' in window)) { toast('Seu navegador não tem leitura em voz alta'); return; }
-    if (!speechSynthesis.getVoices().length) await new Promise(r => { speechSynthesis.onvoiceschanged = r; setTimeout(r, 1200); });
-    if (!vozes().length) { toast('Não achei uma voz no idioma do livro neste aparelho'); }
-  }
-  calaVoz();
-  if (!VN.usando() && !localStorage.getItem('cabeceira.dicaVoz')) { localStorage.setItem('cabeceira.dicaVoz', '1'); setTimeout(() => toast('Dica: toque no nome da voz para conhecer as novas vozes naturais 🎧', 6000), 1500); }
-  Voz.ativo = true; Voz.pausado = false; Voz.frases = frasesDoCap();
-  const ini = off ?? offInicioPag(); Voz.i = Math.max(0, Voz.frases.findIndex(f => f.b > ini));
-  $('#voz').hidden = false; atualizaVozUI(); falaFrase();
-}
-function falaFrase() {
-  if (!Voz.ativo || Voz.pausado) return;
-  const f = Voz.frases[Voz.i]; if (!f) return proximoCapVoz();
-  const segue = () => { try { CSS.highlights.set('voz', new Highlight(rangeDe(f.a, f.b))); } catch { } const col = colDoOff(f.a); if (col >= L.pag + L.n || col < L.pag) { L.pag = Math.floor(col / L.n) * L.n; anima(col > L.pag ? 1 : -1, () => posiciona()).then(() => { registraLeitura(); salvaPos(); }); } };
-  window.Cinema?.apaga(); window.Cinema?.frase(Voz.i);
-  if (VN.usando()) { // voz natural: toca esta frase e já vai preparando as próximas
-    if (VN.src) VN.para();
-    const meu = VN.seq, i = Voz.i; Voz.u = null; segue();
-    VN.toca(i).then(ok => { if (!ok || meu !== VN.seq || !Voz.ativo || Voz.pausado || Voz.i !== i) return; Voz.i++; if (Sono.acabou()) { pararVoz(); Sono.dorme(); return; } falaFrase(); })
-      .catch(e => { if (/cancelado/.test(e.message) || meu !== VN.seq) return; toast('A voz natural falhou, usando a voz do aparelho', 4000); console.warn(e); conf.voz = ''; salvaConf(); atualizaVozUI(); falaFrase(); });
-    for (let k = 1; k <= 5; k++) VN.audio(i + k).catch(() => { });
-    return;
-  }
-  try { speechSynthesis.cancel(); } catch { }
-  const u = new SpeechSynthesisUtterance(textoCap(L.cap).slice(f.a, f.b)), vs = vozes();
-  u.voice = vs.find(v => v.name === conf.voz) || vs[0] || null; u.lang = u.voice?.lang || L.livro.lang || 'pt-BR'; u.rate = conf.vozVel;
-  u.onend = () => { if (Voz.u === u && Voz.ativo && !Voz.pausado) { Voz.i++; if (Sono.acabou()) { pararVoz(); Sono.dorme(); return; } falaFrase(); } };
-  u.onerror = e => { if (Voz.u === u && !/interrupted|canceled/.test(e.error)) { Voz.i++; setTimeout(falaFrase, 50); } };
-  u.onboundary = e => { if (Voz.u !== u || e.name !== "word" || !window.Cinema) return; const n = e.charLength || (textoCap(L.cap).slice(f.a + e.charIndex, f.b).match(/^\S+/)?.[0].length || 1); Cinema.acende(f.a + e.charIndex, f.a + e.charIndex + n); };
-  Voz.u = u; segue();
-  speechSynthesis.speak(u);
-}
-async function proximoCapVoz() {
-  if (L.cap >= L.cont.caps.length - 1) { pararVoz(); toast('Fim do livro'); return; }
-  if (Sono.modo === 'cap') { pararVoz(); Sono.dorme(); return; }
-  await anima(1, async () => { await carregaCap(L.cap + 1); L.pag = 0; posiciona(); });
-  Voz.frases = frasesDoCap(); Voz.i = 0; salvaPos(); atualizaVozUI(); falaFrase();
-}
-function pararVoz() { if (!Voz.ativo) return; Voz.ativo = false; Voz.u = null; calaVoz(); try { CSS.highlights.delete('voz'); } catch { } window.Cinema?.para(); $('#voz').hidden = true; }
-function atualizaVozUI() { const v = vozes().find(x => x.name === conf.voz) || vozes()[0]; $('#vzInfo').textContent = `${VN.usando() ? VN.nome() + ' (natural)' : v ? v.name.replace(/Microsoft |Google |\(.*?\)|Online|Natural/g, '').trim() : 'voz do sistema'} · ${L.cont.caps[L.cap].t || ''}`; $('#vzVel').textContent = conf.vozVel.toFixed(1).replace('.', ',') + '×'; $('#vzPlay use').setAttribute('href', Voz.pausado ? '#i-play' : '#i-pausa'); window.Cinema?.mostra(); }
-$('#vzPlay').onclick = () => { Voz.pausado = !Voz.pausado; if (VN.usando()) VN.liga(); if (Voz.pausado) { calaVoz(); window.Cinema?.para(); } else falaFrase(); atualizaVozUI(); };
-$('#vzPara').onclick = pararVoz;
-$('#vzMenos').onclick = () => { conf.vozVel = Math.max(.5, +(conf.vozVel - .1).toFixed(1)); salvaConf(); atualizaVozUI(); if (!Voz.pausado) falaFrase(); };
-$('#vzMais').onclick = () => { conf.vozVel = Math.min(3, +(conf.vozVel + .1).toFixed(1)); salvaConf(); atualizaVozUI(); if (!Voz.pausado) falaFrase(); };
-async function escolhaDeVoz() {
-  vozAntiga(); const vs = vozes(), st = await VN.tem(VN.vozes[0].id).catch(() => ({})), mbN = Math.round((st.falta || 0) / 1048576);
-  const nat = VN.vozes.map(v => `<button data-v="piper:${v.id}" class="${conf.voz === 'piper:' + v.id ? 'on' : ''}">${v.n}<small>${v.d} · ${st.embutida ? 'já vem no programa' : st.ok ? 'baixada' : `baixar ~${mbN} MB`}</small>${st.ok && !st.embutida ? `<span class="vz-apaga" data-apaga="${v.id}" title="Apagar do aparelho" role="button" aria-label="Apagar a voz ${v.n}">✕</span>` : ''}</button>`).join('');
-  const sis = vs.slice(0, 14).map(x => `<button data-v="${esc(x.name)}" class="${x.name === conf.voz ? 'on' : ''}">${esc(x.name)}<small>${esc(x.lang)}</small></button>`).join('');
-  await dialogo({ titulo: 'Escolha a voz', html: `<div class="rot">Vozes naturais <span class="selo-voz">NOVO</span></div><p class="vz-expl">Feitas por inteligência artificial e rodando dentro do aparelho: funcionam sem internet.${VN.junto ? '' : ' Baixa uma vez.'}${VN.ritmo ? ` Velocidade neste aparelho: ${VN.ritmo.toFixed(1).replace('.', ',')}×${VN.ritmo < 1 ? ' (abaixo de 1× ela trava)' : ''}.` : ''}</p><div class="fontes vz-lista">${nat}</div>${sis ? `<div class="rot" style="margin-top:16px">Vozes do aparelho</div><div class="fontes vz-lista">${sis}</div>` : ''}`, botoes: [{ t: 'Fechar', v: false }] });
-}
-$('.vz-info').onclick = escolhaDeVoz;
-$('#dlg').addEventListener('click', async e => {
-  const a = e.target.closest('[data-apaga]');
-  if (a) { e.stopPropagation(); const id = a.dataset.apaga; $('#dlg').close(); if (VN.usando()) { if (Voz.ativo) calaVoz(); conf.voz = ''; salvaConf(); } await VN.pede({ tipo: 'apaga', voz: id }); toast('Vozes naturais apagadas do aparelho'); if (Voz.ativo) { atualizaVozUI(); if (!Voz.pausado) falaFrase(); } return; }
-  const b = e.target.closest('[data-v]'); if (b) { $('#dlg').close(); await escolheVoz(b.dataset.v); if (Voz.ativo) atualizaVozUI(); }
-});
-
-/* ---------------- temporizador para dormir ---------------- */
-const Sono = {
-  modo: 0, fim: 0, t: null,
-  liga(m) { this.modo = m; clearTimeout(this.t); this.fim = typeof m === 'number' && m > 0 ? Date.now() + m * 60000 : 0; if (this.fim) this.t = setTimeout(() => { if (!Voz.ativo) this.dorme(); }, m * 60000 + 500); if (m) toast(m === 'cap' ? 'Para no fim do capítulo' : `Para em ${m} minutos`); },
-  acabou() { return this.fim && Date.now() > this.fim; },
-  dorme() { this.modo = 0; this.fim = 0; tocaSom(null); L.autoVirar = 0; /* não segue virando páginas com você dormindo */ toast('Boa noite 🌙 Sua página ficou guardada', 4000); salvaPos(true); }
-};
-
-/* ---------------- leitura rápida (uma palavra por vez) ---------------- */
 const R = { pal: [], i: 0, rodando: false, t: null };
 function palavrasDoCap() {
   const t = textoCap(L.cap), out = [];
@@ -455,7 +314,7 @@ function palavrasDoCap() {
 }
 function abreRapida() {
   if (L.modo !== 'livro') { toast('A leitura rápida funciona no modo livro'); return; }
-  pararVoz(); R.pal = palavrasDoCap(); const off = offInicioPag(); R.i = Math.max(0, R.pal.findIndex(p => p.a >= off));
+  R.pal = palavrasDoCap(); const off = offInicioPag(); R.i = Math.max(0, R.pal.findIndex(p => p.a >= off));
   $('#rapida').hidden = false; $('#rpPpm').value = conf.ppm; $('#rpPpmV').textContent = conf.ppm + ' palavras/min';
   mostraPalavra(); R.rodando = false; setTimeout(() => alternaRapida(true), 700);
 }

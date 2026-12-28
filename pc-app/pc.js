@@ -2,7 +2,7 @@
 /* =========================================================
    Cabeceira · ponte com o Windows (só roda dentro do programa)
    Troca o que muda no computador: salvar arquivo, tela acesa, "Abrir com",
-   lembrete, teclas de mídia, cor da janela e aviso de versão nova.
+   lembrete, cor da janela e aviso de versão nova.
    ========================================================= */
 (() => {
   const P = window.CabeceiraPC; if (!P) return;
@@ -32,19 +32,6 @@
     P.tema(cor, (0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16)) / 255 < .5);
   };
   new MutationObserver(pinta).observe(document.head, { subtree: true, attributes: true, attributeFilter: ['content'] });
-
-  // teclas de mídia do teclado e do fone controlam a leitura em voz alta
-  let vozLigada = false;
-  setInterval(() => { const v = !!(Voz.ativo && L.aberto); if (v !== vozLigada) { vozLigada = v; P.voz(v); } }, 500);
-  P.aoControlarVoz(acao => {
-    if (!Voz.ativo) return;
-    if (acao === 'alterna') $('#vzPlay').click();
-    else if (acao === 'parar') pararVoz();
-    else {
-      calaVoz(); Voz.i = Math.max(0, Math.min(Voz.frases.length, Voz.i + (acao === 'proxima' ? 1 : -1)));
-      Voz.pausado = false; atualizaVozUI(); falaFrase();
-    }
-  });
 
   // lembrete diário
   let portatil = false;

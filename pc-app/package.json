@@ -19,8 +19,7 @@
     "exe": "npm run monta && electron-builder --win --publish never"
   },
   "dependencies": {
-    "electron-updater": "^6.8.11",
-    "onnxruntime-node": "1.31.1"
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
     "@fontsource-variable/eb-garamond": "^5.3.1",
@@ -37,7 +36,6 @@
     "esbuild": "^0.28.2",
     "fflate": "^0.8.2",
     "jsqr": "^1.4.0",
-    "lamejs": "1.2.1",
     "mammoth": "^1.13.1",
     "pdfjs-dist": "3.11.174",
     "playwright-core": "^1.50.0",
@@ -58,13 +56,8 @@
     "files": [
       "principal.js",
       "ponte.js",
-      "motor-voz.js",
       "www/**/*",
-      "package.json",
-      "!node_modules/onnxruntime-node/bin/**/{darwin,linux}/**",
-      "!node_modules/onnxruntime-node/bin/**/win32/arm64/**",
-      "!node_modules/onnxruntime-node/bin/**/{dxcompiler,dxil}.dll",
-      "!node_modules/onnxruntime-web/**"
+      "package.json"
     ],
     "electronLanguages": [
       "pt-BR",

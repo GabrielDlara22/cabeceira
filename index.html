@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cabeceira · leia PDF e EPUB como se fosse um livro de verdade</title>
-<meta name="description" content="Leitor de livros no navegador: vira página como livro de papel, transforma PDF em livro de verdade, dicionário, destaques, leitura em voz alta, sons de chuva e lareira. Seus livros não saem do seu aparelho.">
+<meta name="description" content="Leitor de livros no navegador: vira página como livro de papel, transforma PDF em livro de verdade, dicionário, destaques, sons de chuva e lareira. Seus livros não saem do seu aparelho.">
 <meta property="og:title" content="Cabeceira · leia como se fosse um livro de verdade">
-<meta property="og:description" content="PDF, EPUB, Kindle e Word com página que vira de verdade, dicionário, destaques, voz, modo noite e sons de chuva. Grátis e sem enviar seus livros para ninguém.">
+<meta property="og:description" content="PDF, EPUB, Kindle e Word com página que vira de verdade, dicionário, destaques, modo noite e sons de chuva. Grátis e sem enviar seus livros para ninguém.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#f4efe6">
 <link rel="manifest" href="manifest.webmanifest">
@@ -67,7 +67,7 @@
       <li><b>Vira página de verdade</b><span>Folheie como papel, ou desligue a animação no modo e-ink</span></li>
       <li><b>PDF vira livro</b><span>Texto refeito para a sua tela, sem zoom nem rolar para o lado</span></li>
       <li><b>Toque numa palavra</b><span>Dicionário, Wikipédia e tradução na hora</span></li>
-      <li><b>Ouça o livro</b><span>Leitura em voz alta que vira as páginas sozinha</span></li>
+      <li><b>Pergunte ao livro</b><span>Quem é, o que houve, onde parei. Sem spoiler</span></li>
       <li><b>Chuva e lareira</b><span>Sons ambiente gerados no próprio aparelho</span></li>
       <li><b>Onde parei?</b><span>Ao voltar, o trecho em que você parou</span></li>
     </ul>
@@ -124,7 +124,7 @@
       <button class="btn-ic" data-painel="aparencia" title="Letra e aparência (A)"><svg><use href="#i-aa"/></svg></button>
       <button class="btn-ic" data-painel="notas" title="Destaques e marcadores (N)"><svg><use href="#i-caneta"/></svg></button>
       <button class="btn-ic" id="btMarcar" title="Marcar esta página (M)"><svg><use href="#i-fita"/></svg></button>
-      <button class="btn-ic" data-painel="mais" title="Mais: ouvir, sons, leitura rápida…"><svg><use href="#i-pontos"/></svg></button>
+      <button class="btn-ic" data-painel="mais" title="Mais: sons, leitura rápida…"><svg><use href="#i-pontos"/></svg></button>
     </div>
   </div>
   <div id="barra-base" class="barra">
@@ -138,7 +138,6 @@
     <div class="ms-acoes">
       <button data-ms="nota"><svg><use href="#i-nota"/></svg>Nota</button>
       <button data-ms="dic"><svg><use href="#i-dic"/></svg>Dicionário</button>
-      <button data-ms="ouvir"><svg><use href="#i-som"/></svg>Ouvir</button>
       <button data-ms="copiar"><svg><use href="#i-copiar"/></svg>Copiar</button>
       <button data-ms="imagem"><svg><use href="#i-imagem"/></svg>Citação</button>
       <button data-ms="apagar" hidden><svg><use href="#i-lixo"/></svg>Apagar</button>
@@ -150,13 +149,6 @@
 
   <aside id="painel" hidden><div class="p-cab"><h3 id="pTit"></h3><button class="btn-ic" id="pFecha" title="Fechar (Esc)"><svg><use href="#i-x"/></svg></button></div><div id="pCorpo"></div></aside>
 
-  <div id="voz" class="mini" hidden>
-    <button class="btn-ic" id="vzPlay" title="Pausar / continuar"><svg><use href="#i-pausa"/></svg></button>
-    <div class="vz-info"><b>Lendo em voz alta</b><span id="vzInfo"></span></div>
-    <button class="btn-ic" id="vzCine" title="Som da cena"><span aria-hidden="true">🎬</span></button>
-    <button class="btn-ic" id="vzMenos" title="Mais devagar">−</button><span id="vzVel">1,0×</span><button class="btn-ic" id="vzMais" title="Mais rápido">+</button>
-    <button class="btn-ic" id="vzPara" title="Parar"><svg><use href="#i-x"/></svg></button>
-  </div>
   <div id="rapida" hidden>
     <div class="rp-topo"><span id="rpInfo"></span><button class="btn-ic" id="rpSai" title="Voltar ao livro (Esc)"><svg><use href="#i-x"/></svg></button></div>
     <div class="rp-centro"><div class="rp-guia"></div><div class="rp-palavra"><span class="rp-a"></span><span class="rp-o"></span><span class="rp-b"></span></div><div class="rp-guia"></div></div>
@@ -215,10 +207,8 @@
 <script src="revisor.js"></script>
 <script src="leitor.js"></script>
 <script src="formatos.js"></script>
-<script src="fala.js"></script>
 <script src="extras.js"></script>
 <script src="mais.js"></script>
-<script src="cinema.js"></script>
 <script src="ia.js"></script>
 <script src="sincronia.js"></script>
 </body>

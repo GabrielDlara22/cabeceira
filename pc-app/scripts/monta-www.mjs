@@ -1,22 +1,20 @@
 // Monta a pasta www/ do programa para Windows a partir do site (raiz do repositório).
 // Tudo o que o site baixa da internet vai junto: bibliotecas, letras, acervo, OCR e listas de palavras.
-// As vozes naturais (uns 125 MB) também vão, conferidas pela impressão digital (SHA-256).
 import { cpSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { poeVoz } from './voz.mjs';
 
 const app = join(dirname(fileURLToPath(import.meta.url)), '..'), site = join(app, '..'), www = join(app, 'www'), nm = join(app, 'node_modules'), cache = join(app, '.cache');
 rmSync(www, { recursive: true, force: true });
 mkdirSync(join(www, 'vendor', 'fonts'), { recursive: true }); mkdirSync(join(www, 'vendor', 'dic')); mkdirSync(cache, { recursive: true });
 
-for (const f of ['estilo.css', 'leitor.js', 'extras.js', 'fala.js', 'cinema.js', 'ia.js', 'sincronia.js', 'estante3d.mjs', 'voz-natural.js', 'icone.svg', 'icone-192.png', 'icone-512.png', 'LICENSE']) cpSync(join(site, f), join(www, f));
+for (const f of ['estilo.css', 'leitor.js', 'extras.js', 'ia.js', 'sincronia.js', 'estante3d.mjs', 'icone.svg', 'icone-192.png', 'icone-512.png', 'LICENSE']) cpSync(join(site, f), join(www, f));
 for (const p of ['exemplo', 'acervo', 'vendor']) cpSync(join(site, p), join(www, p), { recursive: true });
 cpSync(join(app, 'pc.js'), join(www, 'pc.js'));
 
 const LIBS = {
   'pdfjs-dist/build/pdf.min.js': 'pdf.min.js', 'pdfjs-dist/build/pdf.worker.min.js': 'pdf.worker.min.js',
-  'fflate/umd/index.js': 'fflate.js', 'mammoth/mammoth.browser.min.js': 'mammoth.js', 'lamejs/lame.min.js': 'lame.js',
+  'fflate/umd/index.js': 'fflate.js', 'mammoth/mammoth.browser.min.js': 'mammoth.js',
   'tesseract.js/dist/tesseract.min.js': 'tess/tesseract.js', 'tesseract.js/dist/worker.min.js': 'tess/worker.js',
   'tesseract.js-core/tesseract-core-simd-lstm.wasm.js': 'tess/tesseract-core-simd-lstm.wasm.js',
   '@tesseract.js-data/por/4.0.0_best_int/por.traineddata.gz': 'tess/por.traineddata.gz',
@@ -57,7 +55,7 @@ js = troca(js, /pdfw: 'https:[^']+'/, "pdfw: 'vendor/pdf.worker.min.js'", 'pdf.j
 js = troca(js, /fflate: 'https:[^']+'/, "fflate: 'vendor/fflate.js'", 'fflate');
 grava('app.js', js);
 grava('formatos.js', troca(le('formatos.js'), /LIB\.mammoth = 'https:[^']+'/, "LIB.mammoth = 'vendor/mammoth.js'", 'mammoth'));
-grava('mais.js', troca(le('mais.js'), /const LAME = 'https:[^']+'/, "const LAME = 'vendor/lame.js'", 'lamejs'));
+grava('mais.js', le('mais.js'));
 
 // OCR e listas de palavras
 let rev = le('revisor.js');
@@ -78,7 +76,5 @@ const antes = rev.split('{ logger: () => { } }').length - 1; if (antes !== 2) th
 rev = rev.replaceAll('{ logger: () => { } }', "{ logger: () => { }, workerBlobURL: false, cacheMethod: 'none', workerPath: new URL('vendor/tess/worker.js', location.href).href, corePath: new URL('vendor/tess/tesseract-core-simd-lstm.wasm.js', location.href).href, langPath: new URL('vendor/tess', location.href).href }");
 rev = troca(rev, 'baixa o leitor de texto uma vez (~12 MB)', 'só um instante', 'aviso do OCR');
 grava('revisor.js', rev);
-
-await poeVoz(www, cache);
 
 console.log('www/ pronta:', pacotes.size, 'pacotes de letra');

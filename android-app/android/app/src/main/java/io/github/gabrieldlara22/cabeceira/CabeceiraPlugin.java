@@ -1,10 +1,6 @@
 package io.github.gabrieldlara22.cabeceira;
 
-import android.Manifest;
 import android.content.ContentResolver;
-import android.content.pm.PackageManager;
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.database.Cursor;
@@ -22,7 +18,6 @@ import androidx.core.content.IntentCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
-import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Logger;
 import com.getcapacitor.Plugin;
@@ -34,8 +29,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /** Ponte da Cabeceira com o Android: "Abrir com", salvar, compartilhar, tela acesa, tela cheia e cor das barras. */
 @CapacitorPlugin(name = "Cabeceira")
@@ -63,70 +56,6 @@ public class CabeceiraPlugin extends Plugin {
         JSObject r = new JSObject();
         r.put("dir", dir);
         notifyListeners("volume", r);
-    }
-
-    /* ---------- voz com a tela apagada (serviço + notificação de player) ---------- */
-
-    private boolean pediuNotif = false;
-
-    @PluginMethod
-    public void vozServico(PluginCall call) {
-        final boolean ligado = Boolean.TRUE.equals(call.getBoolean("ligado", false));
-        final String titulo = call.getString("titulo", "Cabeceira");
-        final String sub = call.getString("sub", "");
-        final boolean tocando = Boolean.TRUE.equals(call.getBoolean("tocando", true));
-        try {
-            if (ligado) {
-                // Android 13+: o player na notificação precisa de permissão (sem ela a voz segue, só não aparece o player)
-                if (Build.VERSION.SDK_INT >= 33 && !pediuNotif && ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                    pediuNotif = true;
-                    ActivityCompat.requestPermissions(getActivity(), new String[] { Manifest.permission.POST_NOTIFICATIONS }, 7311);
-                }
-                VozService.liga(getContext(), titulo, sub, tocando);
-            } else VozService.desliga(getContext());
-            call.resolve();
-        } catch (Exception e) {
-            Logger.error("Cabeceira", "Serviço de voz", e);
-            call.reject(e.getMessage() == null ? "erro no serviço de voz" : e.getMessage());
-        }
-    }
-
-    /* ---------- voz natural (MotorVoz) ---------- */
-
-    private final ExecutorService filaVoz = Executors.newSingleThreadExecutor();
-
-    @PluginMethod
-    public void motorVoz(PluginCall call) {
-        filaVoz.execute(() -> {
-            try {
-                JSArray ids = call.getArray("ids"), estilo = call.getArray("estilo");
-                JSObject r = new JSObject();
-                if (ids == null || estilo == null) {
-                    MotorVoz.abre(getContext());
-                    call.resolve(r);
-                    return;
-                }
-                long[] a = new long[ids.length()];
-                for (int i = 0; i < a.length; i++) a[i] = ids.getLong(i);
-                float[] e = new float[estilo.length()];
-                for (int i = 0; i < e.length; i++) e[i] = (float) estilo.getDouble(i);
-                MotorVoz.Som s = MotorVoz.fala(getContext(), a, e, call.getDouble("vel", 1.0).floatValue());
-                JSArray dur = new JSArray();
-                for (float d : s.dur) dur.put((double) d);
-                r.put("pcm", s.pcm);
-                r.put("dur", dur);
-                call.resolve(r);
-            } catch (Throwable e) { // inclui falta de memória e biblioteca que não carregou
-                Logger.error("Cabeceira", "Voz natural", e);
-                call.reject(e.getMessage() == null ? "erro na voz natural" : e.getMessage());
-            }
-        });
-    }
-
-    void controleVoz(String acao) {
-        JSObject r = new JSObject();
-        r.put("acao", acao);
-        notifyListeners("vozControle", r);
     }
 
     @Override

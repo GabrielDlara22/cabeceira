@@ -72,7 +72,7 @@ const DB = {
 };
 
 /* ---------------- preferências ---------------- */
-const PADRAO = { tema: 'papel', fonte: 'literata', tam: 20, entre: 1.55, margem: 2, alinha: 'justify', hif: true, paginas: 'auto', anim: 'folhear', somPag: false, cinema: false, peso: 400, recuo: true, capitular: true, bionico: false, quente: 0, escuro: 0, cabecalho: true, meta: 20, voz: '', vozVel: 1, ppm: 320, recorte: true, ordem: 'recente', regua: false, gestos: true, volume: true, metaAno: 12, toque: 'lados', textura: false, dificeis: false };
+const PADRAO = { tema: 'papel', fonte: 'literata', tam: 20, entre: 1.55, margem: 2, alinha: 'justify', hif: true, paginas: 'auto', anim: 'folhear', somPag: false, peso: 400, recuo: true, capitular: true, bionico: false, quente: 0, escuro: 0, cabecalho: true, meta: 20, ppm: 320, recorte: true, ordem: 'recente', regua: false, gestos: true, volume: true, metaAno: 12, toque: 'lados', textura: false, dificeis: false };
 const conf = Object.assign({}, PADRAO, JSON.parse(localStorage.getItem('cabeceira.conf') || '{}'));
 /* ajustes por livro: com a opção ligada, letra, tamanho, espaços e tema ficam guardados no próprio livro */
 const POR_LIVRO = ['tema', 'temaMeu', 'textura', 'fonte', 'tam', 'entre', 'margem', 'peso', 'alinha', 'hif', 'recuo', 'capitular', 'bionico'];
@@ -106,12 +106,12 @@ const FONTES = {
 const hexRgb = h => { h = h.replace('#', ''); if (h.length === 3) h = h.replace(/./g, '$&$&'); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
 const misturaCor = (a, b, t) => '#' + hexRgb(a).map((v, i) => Math.round(v + (hexRgb(b)[i] - v) * t).toString(16).padStart(2, '0')).join('');
 const luzCor = h => { const [r, g, b] = hexRgb(h); return (.299 * r + .587 * g + .114 * b) / 255; };
-const VARS_MEU = ['--papel', '--papel2', '--tinta', '--tinta2', '--mesa', '--mesa2', '--ui', '--ui2', '--linha', '--acento', '--sombra', '--hl-amarelo', '--hl-verde', '--hl-azul', '--hl-rosa', '--hl-voz', 'color-scheme'];
+const VARS_MEU = ['--papel', '--papel2', '--tinta', '--tinta2', '--mesa', '--mesa2', '--ui', '--ui2', '--linha', '--acento', '--sombra', '--hl-amarelo', '--hl-verde', '--hl-azul', '--hl-rosa', 'color-scheme'];
 function coresDoMeuTema(m = conf.temaMeu || {}) {
   const papel = m.papel || '#f6f1e7', tinta = m.tinta || '#2b2620', acento = m.acento || '#a2472b', escuro = luzCor(papel) < .42;
   const v = { '--papel': papel, '--papel2': misturaCor(papel, tinta, .07), '--tinta': tinta, '--tinta2': misturaCor(tinta, papel, .45), '--mesa': escuro ? misturaCor(papel, '#000000', .38) : misturaCor(papel, tinta, .11), '--ui': escuro ? misturaCor(papel, '#ffffff', .05) : misturaCor(papel, '#ffffff', .55), '--ui2': misturaCor(papel, tinta, .06), '--linha': misturaCor(papel, tinta, .14), '--acento': acento, '--sombra': escuro ? 'rgba(0,0,0,.55)' : 'rgba(40,30,10,.22)', 'color-scheme': escuro ? 'dark' : 'light' };
   v['--mesa2'] = misturaCor(v['--mesa'], escuro ? '#000000' : tinta, .08);
-  if (escuro) Object.assign(v, { '--hl-amarelo': 'rgba(230,180,40,.32)', '--hl-verde': 'rgba(90,180,90,.32)', '--hl-azul': 'rgba(80,150,255,.32)', '--hl-rosa': 'rgba(240,100,150,.32)', '--hl-voz': 'rgba(230,160,60,.32)' });
+  if (escuro) Object.assign(v, { '--hl-amarelo': 'rgba(230,180,40,.32)', '--hl-verde': 'rgba(90,180,90,.32)', '--hl-azul': 'rgba(80,150,255,.32)', '--hl-rosa': 'rgba(240,100,150,.32)' });
   return v;
 }
 function aplicaTema() {
@@ -304,7 +304,7 @@ async function lerPDF(buf, nome, prog, opc = {}) {
   if (comTexto < Math.max(1, N * .25)) {
     // PDF escaneado: dá para "ler" as fotos das páginas e montar o livro (OCR, tudo no aparelho)
     const min = Math.max(1, Math.round(N * (innerWidth < 700 ? 4 : 1.2) / Math.max(1, Math.min(4, Math.floor((navigator.hardwareConcurrency || 2) / 2))) / 60));
-    const quer = opc.ocr ?? await dialogo({ titulo: 'Este PDF é escaneado', texto: `As páginas são fotos, sem texto por dentro. A Cabeceira pode ler as ${N} páginas e transformar em livro de verdade (com busca, voz e dicionário). Leva uns ${fmtMin(min)} e é tudo feito no seu aparelho. Na primeira vez baixa o leitor de texto (~12 MB).`, botoes: [{ t: 'Só ver as páginas', v: false }, { t: 'Transformar em livro', v: true, pri: true }] });
+    const quer = opc.ocr ?? await dialogo({ titulo: 'Este PDF é escaneado', texto: `As páginas são fotos, sem texto por dentro. A Cabeceira pode ler as ${N} páginas e transformar em livro de verdade (com busca e dicionário). Leva uns ${fmtMin(min)} e é tudo feito no seu aparelho. Na primeira vez baixa o leitor de texto (~12 MB).`, botoes: [{ t: 'Só ver as páginas', v: false }, { t: 'Transformar em livro', v: true, pri: true }] });
     if (!quer) return semTexto();
     const telaPedida = typeof pedeTelaAcesa === 'function' && (pedeTelaAcesa(), true);
     try { const lidas = await ocrPaginas(doc, N, 'pt', prog); for (let i = 0; i < N; i++) if (lidas[i].chars > pags[i].chars) pags[i] = lidas[i]; }
@@ -1061,7 +1061,7 @@ async function transformaEscaneado(id) {
     await DB.put('conteudo', { id, caps: r.caps.map(c => ({ t: c.t, html: c.html, chars: c.chars, pgs: c.pgs, href: c.href })), toc: r.toc, imgs: r.imgs });
     await DB.put('livros', { ...l, temTexto: true, ocr: true, chars: r.caps.reduce((s, c) => s + c.chars, 0), ncaps: r.caps.length, lang: r.lang || l.lang });
     const e = await DB.get('estado', id); if (e) await DB.put('estado', { ...e, modo: 'livro', cap: 0, off: 0 });
-    prep(false); await mostraEstante(); toast('Pronto! Agora dá para ler como livro, buscar e ouvir', 4000); abreLivro(id);
+    prep(false); await mostraEstante(); toast('Pronto! Agora dá para ler como livro e buscar', 4000); abreLivro(id);
   } catch (e) { console.error(e); prep(false); await dialogo({ titulo: 'Não consegui ler as páginas', texto: String(e.message || e) }); }
 }
 

@@ -37,7 +37,7 @@ A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta pa
 ### PDF vira livro
 - O texto do PDF é refeito: junta as linhas quebradas, separa os parágrafos, tira cabeçalho, rodapé e número de página, e mantém **negrito, itálico e imagens**.
 - **Acha os capítulos sozinha**: pelo sumário do PDF; se não tiver, lendo o **sumário impresso** nas primeiras páginas; ou pelos títulos repetidos ("Capítulo 3", "Parte 2"…).
-- **PDF escaneado também vira livro**: quando as páginas são só fotos, a Cabeceira lê o texto delas no próprio aparelho ([Tesseract](https://github.com/naptha/tesseract.js), OCR) e monta o livro, com busca, voz e dicionário.
+- **PDF escaneado também vira livro**: quando as páginas são só fotos, a Cabeceira lê o texto delas no próprio aparelho ([Tesseract](https://github.com/naptha/tesseract.js), OCR) e monta o livro, com busca e dicionário.
 - Quer ver o original? Um toque e você vê as **páginas originais** (com as margens brancas cortadas), na mesma página em que estava.
 - Também abre **EPUB**, livros do Kindle (**MOBI** e **AZW3**, sem DRM), **FB2**, documentos do Word (**DOCX**), **TXT** e quadrinhos **CBZ**. MOBI, AZW3, FB2 e DOCX são convertidos dentro do aparelho, com capa, sumário e imagens. No EPUB, quando o livro inteiro vem num arquivo só (comum no Gutenberg), ele é dividido nos capítulos de verdade; capítulos enormes viram partes menores, para abrir rápido no celular.
 
@@ -54,7 +54,6 @@ A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta pa
 ![Tema noite com destaque](docs/noite.jpg)
 
 ### Para ler melhor
-- **Audiolivro de cinema**: voz natural que roda no aparelho, cada palavra acende no instante em que é falada, e o som de fundo acompanha a cena (chuva, mar, noite, rua antiga…).
 - **Perguntar ao livro**: "Quem é José Dias?" mostra na hora os trechos que respondem, procurando **só no que você já leu**. Sem spoiler, sem internet e sem inventar.
 - **Toque numa palavra**: dicionário (Wikcionário), Wikipédia e tradução. Plural e feminino são procurados na forma do dicionário.
 - **Palavras difíceis**: as palavras pouco comuns ganham um sublinhado pontilhado; um toque mostra o significado, sem precisar selecionar.
@@ -65,12 +64,9 @@ A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta pa
 - **Amplie as imagens**: toque numa figura ou mapa para ver em tela cheia, com pinça, roda do mouse e toque duplo.
 - **Busca** no livro inteiro (sem se preocupar com acentos).
 - **Personagens e termos (X-Ray)**: os nomes que mais aparecem e onde aparecem.
-- **Ouça o livro**: leitura em voz alta que grifa a frase e vira as páginas sozinha, com **timer para dormir**.
-- **Capítulo em áudio (MP3)**: grava o capítulo com a voz natural num arquivo MP3, para ouvir no carro, no fone ou em qualquer player.
-- **Voz natural**: Alex, Dora e Santa, vozes feitas por inteligência artificial ([Kokoro](https://huggingface.co/hexgrad/Kokoro-82M)) que rodam **dentro do aparelho**. No programa para Windows e no app Android já vêm junto e funcionam sem internet. No site são baixadas uma vez (uns 120 MB) e podem demorar entre as frases.
 - **Leitura rápida** (uma palavra por vez, com a letra-foco destacada).
 - **Régua de leitura** para não perder a linha.
-- **Sons ambiente**: chuva, tempestade, lareira e mar, gerados no próprio aparelho.
+- **Sons ambiente**: chuva, tempestade, lareira e mar, gerados no próprio aparelho, com **temporizador para dormir**.
 - **Citação em imagem**: transforma um trecho numa imagem bonita para compartilhar.
 
 ### Hábito
@@ -92,9 +88,8 @@ O app tem tudo o que o site tem, e mais:
 
 - **Funciona sem internet desde a primeira vez**: as bibliotecas e as letras vão dentro do app.
 - **"Abrir com Cabeceira"**: toque num PDF, EPUB, MOBI, FB2 ou DOCX no gerenciador de arquivos, no WhatsApp, no Drive ou no e-mail, e ele abre direto no app. Também dá para *compartilhar* um livro com a Cabeceira.
-- **Voz do próprio Android** para ouvir o livro.
 - **Ouça com a tela apagada**: a leitura continua com o celular bloqueado, com player na notificação e na tela de bloqueio (pausar, frase anterior, próxima, parar), e funciona com os botões do fone Bluetooth.
-- **Vire a página com os botões de volume** (volume − avança, volume + volta). Enquanto a voz está lendo, os botões voltam a controlar o som.
+- **Vire a página com os botões de volume** (volume − avança, volume + volta).
 - **Botão voltar** do Android fecha o painel aberto, depois o livro.
 - **Lembrete para ler** todo dia, na hora que você escolher.
 - Barras do sistema na cor do tema de leitura, tela cheia de verdade e tela que não apaga enquanto você lê.
@@ -111,9 +106,8 @@ O APK é compilado pelo próprio GitHub a partir deste código ([veja o processo
 
 Tem tudo o que o site tem, e mais:
 
-- **Funciona sem internet desde a primeira vez**: as bibliotecas, as letras, os 80 clássicos e o leitor de PDF escaneado (OCR) já vêm dentro. As vozes naturais também. Só o dicionário e a Wikipédia usam a internet.
+- **Funciona sem internet desde a primeira vez**: as bibliotecas, as letras, os 80 clássicos e o leitor de PDF escaneado (OCR) já vêm dentro. Só o dicionário e a Wikipédia usam a internet.
 - **"Abrir com Cabeceira"** no botão direito de PDF, EPUB, MOBI, AZW3, FB2, DOCX, TXT e CBZ, sem tomar o lugar do programa que você já usa. O arquivo de backup (`.cabeceira`) abre com dois cliques.
-- **Teclas de mídia** do teclado e do fone controlam a leitura em voz alta.
 - **Lembrete diário**: com ele ligado, a Cabeceira fica perto do relógio e abre escondida junto com o Windows. Desligar o lembrete desfaz isso.
 - **Atualiza sozinha**: procura versões novas no GitHub, baixa e avisa quando dá para reiniciar (a portátil só avisa).
 - A janela lembra o tamanho e o lugar, e o livro volta na mesma página.
@@ -135,7 +129,6 @@ O projeto fica em [`pc-app/`](pc-app) e usa o [Electron](https://www.electronjs.
 | `[` `]` | capítulo anterior / próximo |
 | `+` `−` | letra maior / menor |
 | `D` | dia / noite |
-| `V` | ler em voz alta (de novo: pausa) |
 | `Ctrl+F` ou `/` | buscar |
 | `S` | sumário |
 | `A` | aparência |
@@ -150,7 +143,7 @@ No computador, setas discretas aparecem nas bordas da página quando o mouse pas
 
 ## Privacidade
 
-Nada é enviado para servidor nenhum. Os livros, destaques e o progresso ficam guardados no próprio navegador (IndexedDB). A internet só é usada para baixar as bibliotecas e fontes na primeira vez, os livros da biblioteca grátis e a voz natural quando você escolhe, e quando você consulta o dicionário ou a Wikipédia. A voz natural fala o texto dentro do próprio aparelho: nada do livro sai dele.
+Nada é enviado para servidor nenhum. Os livros, destaques e o progresso ficam guardados no próprio navegador (IndexedDB). A internet só é usada para baixar as bibliotecas e fontes na primeira vez e os livros da biblioteca grátis, e quando você consulta o dicionário ou a Wikipédia.
 
 ## Feito com
 
@@ -158,9 +151,7 @@ Nada é enviado para servidor nenhum. Os livros, destaques e o progresso ficam g
 - [fflate](https://github.com/101arrowz/fflate): abre EPUB e CBZ
 - [foliate-js](https://github.com/johnfactotum/foliate-js) (MIT): lê MOBI, AZW3 e FB2
 - [mammoth.js](https://github.com/mwilliamson/mammoth.js) (BSD-2): lê documentos do Word (DOCX)
-- [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0, [versão ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX)), [ONNX Runtime](https://onnxruntime.ai/) (MIT) e [piper-phonemize](https://github.com/rhasspy/piper-phonemize) em WebAssembly ([build da Diffusion Studio](https://github.com/diffusion-studio/vits-web), com [espeak-ng](https://github.com/espeak-ng/espeak-ng), GPL-3): a voz natural
 - [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache-2.0): lê PDFs escaneados
-- [lamejs](https://github.com/zhuker/lamejs) (LGPL-3.0): grava o MP3 do audiolivro
 - [FrequencyWords](https://github.com/hermitdave/FrequencyWords) (CC-BY-SA 4.0) e [pythonprobr/palavras](https://github.com/pythonprobr/palavras): listas de palavras do português, para revisar o OCR e achar as palavras difíceis
 - [Fontsource](https://fontsource.org/): Literata, Source Serif 4, EB Garamond, Merriweather, Inter, Atkinson Hyperlegible e OpenDyslexic
 - [Wikcionário](https://pt.wiktionary.org/), [Dicionário Aberto](https://dicionario-aberto.net/) e [Wikipédia](https://pt.wikipedia.org/)

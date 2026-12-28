@@ -16,13 +16,13 @@ const EXE = process.env.CABECEIRA_EXE, binario = EXE || require('electron'), bas
 // o Windows pausa o desenho de janela coberta por outra; nos testes várias ficam abertas ao mesmo tempo
 const SEMPAUSA = ['--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows'];
 const certo = (c, m) => { if (!c) throw new Error(m); console.log('   ok:', m); };
-let ultima = null;
+let ultima = null; const errosProg = []; // erros do programa em si (fora da página), que no uso normal abrem uma janela de erro do Windows
 const novaPasta = () => mkdtempSync(join(tmpdir(), 'cabeceira-teste-'));
 
 async function abre(dados, args = [], { internet = false } = {}) {
   const e = await _electron.launch({ executablePath: binario, args: [...SEMPAUSA, ...base, ...args], env: { ...process.env, CABECEIRA_DADOS: dados, CABECEIRA_TESTE: '1' }, timeout: 40000 });
   // se a janela sumir no meio, diz por quê: a página quebrou, ou alguém fechou
-  const t0 = Date.now(), diz = x => console.log(`   (${((Date.now() - t0) / 1000).toFixed(1)} s) ${x}`); e.process().stderr.on('data', x => { for (const l of String(x).split('\n')) if (l.includes('[queda]')) diz(l.trim()); });
+  const t0 = Date.now(), diz = x => console.log(`   (${((Date.now() - t0) / 1000).toFixed(1)} s) ${x}`); e.process().stderr.on('data', x => { for (const l of String(x).split('\n')) { if (l.includes('[queda]')) diz(l.trim()); if (l.includes('[erro do programa]')) errosProg.push(l.trim()); } });
   await e.evaluate(({ app, BrowserWindow }) => { app.on('render-process-gone', (_, w, d) => console.error('[queda] página', JSON.stringify(d))); app.on('child-process-gone', (_, d) => console.error('[queda] processo', JSON.stringify(d))); const ve = j => j.on('close', () => { if (!globalThis.__fechando) console.error('[queda] janela fechada'); }); BrowserWindow.getAllWindows().forEach(ve); app.on('browser-window-created', (_, j) => ve(j)); });
   const erros = [], pedidos = [];
   if (!internet) await e.context().route(/^https?:/, r => { pedidos.push(r.request().url()); return r.abort(); });
@@ -181,6 +181,14 @@ const PARTES = {
     semErros(erros, 'nenhum erro na página'); await e.close();
   },
   // perguntar ao livro: acha a resposta no que já foi lido e nunca mostra o que vem depois
+  // a leitura em voz alta saiu na 2.2: nada dela pode sobrar, e o que usava o mesmo menu continua funcionando
+  async semvoz() {
+    const { e, p, erros } = await abre(novaPasta(), []); await p.evaluate(() => { document.querySelector('#dlg').close(); return exemplo(); }); await lendo(p);
+    const r = await p.evaluate(async () => { const cap = L.cap; L.cap = -1; abrePainel('mais'); L.cap = cap; /* menu aberto antes de o capítulo carregar */ for (let i = 0; i < 100 && !(L.cap >= 0 && L.idx.nos.length); i++) await new Promise(ok => setTimeout(ok, 100)); abrePainel('mais'); await new Promise(ok => setTimeout(ok, 400)); const c = document.querySelector('#pCorpo'), txt = document.body.textContent; const o = { menu: c.querySelectorAll('[data-m]').length, voz: !!document.querySelector('[data-m=voz],[data-m=cinema],[data-m=mp3],[data-ms=ouvir],#voz'), txt: /voz alta|voz natural|audiolivro/i.test(txt), global: typeof Voz !== 'undefined' || typeof VN !== 'undefined' || typeof Cinema !== 'undefined' };
+      c.querySelector('[data-sono="15"]').click(); o.sono = Sono.fim > Date.now(); Sono.dorme(); o.dormiu = Sono.fim === 0; tocaSom('chuva'); o.som = Som.ativo === 'chuva'; tocaSom(null); fechaPaineis(); abreRapida(); o.rapida = R.pal.length > 50 && !document.querySelector('#rapida').hidden; fechaRapida(); dispatchEvent(new KeyboardEvent('keydown', { key: 'v', bubbles: true })); return o; });
+    certo(!r.voz && !r.txt && !r.global, 'nenhum botão, texto ou código da voz'); certo(r.menu >= 8, `menu "mais" com ${r.menu} opções`); certo(r.sono && r.dormiu, 'temporizador para dormir'); certo(r.som, 'sons de ambiente'); certo(r.rapida, 'leitura rápida');
+    certo(!erros.length, 'sem erros na página ' + erros.join(' | ')); await e.close();
+  },
   async perguntar() {
     const { e, p, erros, pedidos } = await abre(novaPasta()); await p.evaluate(() => { if (document.querySelector('#dlg').open) document.querySelector('#dlg').close(); return exemplo(); }); await lendo(p);
     const cap = await p.evaluate(async () => { const i = L.cont.caps.findIndex((_, i) => /Escobar/.test(textoCap(i))); await vaiPara(Math.max(5, i - 3), 0); return { escobar: i, aqui: L.cap }; }); certo(cap.aqui < cap.escobar, `parado antes de Escobar aparecer (parte ${cap.aqui} de ${cap.escobar})`);
@@ -192,54 +200,11 @@ const PARTES = {
     await p.click('[data-resumo]'); certo(/últimas linhas/i.test(await p.evaluate(() => document.querySelector('#iaResp').innerText)), 'onde eu parei');
     semErros(erros, 'nenhum erro na página'); certo(!pedidos.length, 'nenhum pedido à internet'); await e.close();
   },
-  // audiolivro de cinema: tempo real de cada palavra, som que muda com a cena, e cada som de fundo
-  async cinema() {
-    const { e, p, erros } = await abre(novaPasta(), [], { internet: true }); await p.evaluate(() => { document.querySelector('#dlg').close(); conf.voz = 'piper:kk-pm_alex'; salvaConf(); VN.liga(); return Promise.all([VN.pede({ tipo: 'prepara', voz: VN.id() }), exemplo()]); }); await lendo(p);
-    // o silêncio de cada vírgula tem que cair entre duas palavras, onde os tempos dizem
-    const r = await p.evaluate(async () => {
-      const erro = []; let f, todas = true; // a voz fala sempre igual: mede frases diferentes
-      for (const txt of ['Primeiro veio a chuva, depois o vento, enfim o silêncio.', 'Ela parou. Depois, tudo ficou escuro; ninguém falou, porque era tarde.', 'O homem chegou, bateu na porta, chamou duas vezes, e foi embora.', 'Se quiser, venha; se puder, traga pão, café, queijo e doce.', 'Primeiro, pense. Então, decida; por fim, comece.', 'A casa era velha, mas bonita; o jardim, enorme, dava para o rio.']) {
-        f = await VN.pede({ tipo: 'fala', voz: VN.id(), texto: txt, vel: 1, gen: VN.seq }); const pal = temposDasPalavras(txt, 0, f), n = Math.round(f.sr * .01), en = []; if (f.grupos?.length !== pal.length) todas = false;
-        for (let i = 0; i + n <= f.pcm.length; i += n) { let s = 0; for (let k = i; k < i + n; k++) s += f.pcm[k] ** 2; en.push(Math.sqrt(s / n)); }
-        const pico = Math.max(...en), pausas = []; for (let i = 0, a = -1; i <= en.length; i++) { if (i < en.length && en[i] < pico * .05) { if (a < 0) a = i; } else if (a >= 0) { if (i - a >= 5) pausas.push([a * .01, i * .01]); a = -1; } }
-        // só vale o silêncio que encosta na vírgula: o de dentro da palavra ("de-pois") não é pausa, e em algumas vírgulas a voz passa direto
-        pal.forEach((x, k) => { if (!k || !todas || !/[,.;]$/.test(txt.slice(pal[k - 1].a, pal[k - 1].b))) return; const q = pausas.find(([a, b]) => a <= x.t + .04 && b >= f.grupos[k - 1][1]); if (q) erro.push(x.t - q[1]); });
-      }
-      erro.sort((a, b) => Math.abs(a) - Math.abs(b));
-      const tx = textoCap(4), fr = [...tx.matchAll(/[^.!?…]+[.!?…]+/g)].slice(0, 25).map(x => x[0].trim()); let iguais = 0, ordem = true, ms = 0, seg = 0;
-      for (const s of fr) { const q = await VN.pede({ tipo: 'fala', voz: VN.id(), texto: s, vel: 1, gen: VN.seq }), w = temposDasPalavras(s, 0, q); ms += q.ms; seg += q.pcm.length / q.sr; if (q.grupos?.length === w.length) iguais++; if (w.some((x, i) => i && x.t < w[i - 1].t) || w.at(-1).t > q.pcm.length / q.sr) ordem = false; }
-      return { tem: !!f.grupos, todas, erro, iguais, n: fr.length, ordem, vezes: seg / ms * 1000 };
-    });
-    certo(r.tem, 'o modelo devolve a duração dos fonemas'); certo(r.todas && r.erro.length >= 9, `cada palavra tem o seu tempo (${r.erro.length} pausas conferidas)`); const ms = r.erro.map(x => Math.round(x * 1000)); const meio = ms[ms.length >> 1], nove = ms[Math.floor(ms.length * .9)]; certo(Math.abs(meio) < 60 && Math.abs(nove) < 150, `palavra acende na hora: erro mediano ${meio} ms, 9 em cada 10 até ${nove} ms (todos: ${ms.join(' ')})`); certo(r.ordem, `tempos em ordem; ${r.iguais} de ${r.n} frases batem palavra por palavra; fala ${r.vezes.toFixed(1)}× mais rápido que o tempo real`);
-    const sons = await p.evaluate(async () => { const o = {}; Som.vol = .55; for (const [k] of SONS) { tocaSom(k); const a = Som.ctx.createAnalyser(); a.fftSize = 32768; Som.master.connect(a); const d = new Float32Array(32768); let s = 0, c = 0, mx = 0; for (let i = 0; i < 5; i++) { await espera(700); a.getFloatTimeDomainData(d); for (const v of d) { s += v * v; mx = Math.max(mx, Math.abs(v)); c++; } } o[k] = [+Math.sqrt(s / c).toFixed(4), +mx.toFixed(2)]; } tocaSom(null); return o; });
-    certo(Object.values(sons).every(([rms, mx]) => rms > .001 && mx < 1.2), 'todos os sons tocam sem estourar: ' + JSON.stringify(sons));
-    await p.evaluate(async () => { // um capítulo com chuva para a cena
-      const c = L.cont.caps[L.cap]; c.html = '<h2>Teste</h2><p>Era uma tarde comum na cidade. Ele abriu o livro com calma.</p><p>Lá fora chovia forte. A chuva batia nos vidros e a goteira pingava na sala. O aguaceiro não parava.</p>' + '<p>Depois conversaram sobre negócios e contas da casa, sem pressa nenhuma.</p>'.repeat(20); L.txt.delete(L.cap); await carregaCap(L.cap); L.pag = 0; posiciona(); });
-    await p.evaluate(() => { window.__acesas = []; const t0 = performance.now(), ac = Cinema.acende; Cinema.acende = function (a, b) { __acesas.push([Math.round(performance.now() - t0), textoCap(L.cap).slice(a, b)]); return ac.call(this, a, b); }; return Cinema.comeca(); }); await espera(p, () => CSS.highlights.get('palavra')); await p.waitForTimeout(6000); const vistas = await p.evaluate(() => __acesas); console.log('   ' + vistas.map(v => v.join(' ')).join(' | ')); const fala = vistas.map(v => v[1]).join(' '); certo(fala.startsWith('Teste Era uma tarde comum na cidade. Ele abriu o livro'), 'acende todas as palavras, na ordem');
-    await espera(p, () => Som.ativo === 'chuva', null, 25000); certo(true, 'começou a chover junto com a história'); await p.waitForTimeout(500); await p.screenshot({ path: join(telas, 'cinema.png') });
-    await p.click('#vzPlay'); certo(await p.evaluate(() => !Som.ativo && !CSS.highlights.get('palavra')), 'pausar cala o fundo'); await p.click('#vzPlay'); await espera(p, () => Som.ativo === 'chuva', null, 15000);
-    await p.evaluate(() => { Voz.i = Voz.frases.length - 3; falaFrase(); }); await espera(p, () => !Som.ativo, null, 8000); certo(true, 'a chuva para quando o assunto muda');
-    certo(await p.evaluate(() => { tocaSom('lareira'); Cinema.poe('mar'); const ok = Som.ativo === 'lareira'; pararVoz(); return ok && Som.ativo === 'lareira'; }), 'som escolhido pela pessoa não é trocado');
-    semErros(erros, 'nenhum erro na página'); await e.close();
-  },
-  // vozes do Windows e voz natural (esta já vem no programa)
-  async voz() {
-    const d = novaPasta(); let { e, p, erros } = await abre(d, [], { internet: true });
-    const vs = await p.evaluate(async () => { speechSynthesis.getVoices(); for (let i = 0; i < 20 && !speechSynthesis.getVoices().length; i++) await espera(200); return speechSynthesis.getVoices().map(v => `${v.name} [${v.lang}]`); });
-    certo(vs.some(v => /pt/i.test(v)), 'voz do Windows em português: ' + vs.filter(v => /pt/i.test(v)).join(', '));
-    const r = await p.evaluate(async () => { conf.voz = 'piper:kk-pm_alex'; VN.liga(); const voz = VN.id(); await VN.pede({ tipo: 'prepara', voz }); const f = await VN.pede({ tipo: 'fala', voz, texto: 'Boa leitura.', vel: 1, gen: VN.seq }); await script(LAME); const m = new lamejs.Mp3Encoder(1, f.sr, 64); return { voz, seg: f.pcm.length / f.sr, guardada: (await VN.tem(voz)).ok, mp3: m.encodeBuffer(new Int16Array(11520)).length }; });
-    certo(r.seg > .4 && r.guardada, `voz natural falou e ficou guardada (${r.voz}, ${r.seg.toFixed(1)} s)`); certo(r.mp3 > 0, 'gravador de MP3 embutido');
-    await e.context().route(/pt\.wiktionary\.org/, r => r.abort()); // Wikcionário fora do ar: tem que usar o outro
-    await p.evaluate(() => { exemplo(); }); await lendo(p); await p.evaluate(() => abreDicionario('casa', new DOMRect(300, 300, 40, 20)));
-    await espera(p, () => document.querySelector('#dicCorpo ol li')); certo(await p.evaluate(() => document.querySelector('#dicCorpo').textContent.includes('Dicionário Aberto')), 'dicionário reserva responde quando o Wikcionário falha');
-    erros = erros.filter(x => !/ERR_FAILED|Failed to load resource/.test(x));
-    semErros(erros, 'nenhum erro na página'); await e.close();
-  }
 };
 
 const pedidas = process.argv.slice(2);
 if (pedidas.length === 1) {
-  try { await PARTES[pedidas[0]](); process.exit(0); } catch (e) {
+  try { await PARTES[pedidas[0]](); await new Promise(ok => setTimeout(ok, 300)); semErros(errosProg, 'nenhum erro no programa, nem ao fechar'); process.exit(0); } catch (e) {
     console.log('   FALHOU:', e.message);
     try { console.log('   tela:', await ultima.evaluate(() => JSON.stringify({ aberto: !!L.aberto, prep: document.querySelector('#prep').hidden ? '' : document.querySelector('#prep').innerText, dlg: document.querySelector('#dlg').open ? document.querySelector('#dlg').innerText.slice(0, 200) : '', toast: document.querySelector('#toast').textContent, fluxo: document.querySelector('#fluxo').textContent.trim().length }))); await ultima.screenshot({ path: join(telas, 'falha-' + pedidas[0] + '.png') }); } catch { }
     process.exit(1);

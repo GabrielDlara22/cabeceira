@@ -3,7 +3,6 @@
 import { cpSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { poeVoz } from '../../pc-app/scripts/voz.mjs';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const app = join(aqui, '..'), site = join(app, '..'), www = join(app, 'www'), nm = join(app, 'node_modules');
@@ -11,7 +10,7 @@ const app = join(aqui, '..'), site = join(app, '..'), www = join(app, 'www'), nm
 rmSync(www, { recursive: true, force: true });
 mkdirSync(join(www, 'vendor', 'fonts'), { recursive: true });
 
-for (const f of ['index.html', 'estilo.css', 'app.js', 'revisor.js', 'leitor.js', 'extras.js', 'mais.js', 'fala.js', 'cinema.js', 'ia.js', 'sincronia.js', 'estante3d.mjs', 'formatos.js', 'voz-natural.js', 'icone.svg', 'icone-192.png', 'icone-512.png'])
+for (const f of ['index.html', 'estilo.css', 'app.js', 'revisor.js', 'leitor.js', 'extras.js', 'mais.js', 'ia.js', 'sincronia.js', 'estante3d.mjs', 'formatos.js', 'icone.svg', 'icone-192.png', 'icone-512.png'])
   cpSync(join(site, f), join(www, f));
 cpSync(join(site, 'exemplo'), join(www, 'exemplo'), { recursive: true });
 // biblioteca grátis: só o catálogo vai no APK; os livros são baixados do GitHub Pages quando escolhidos
@@ -60,7 +59,5 @@ writeFileSync(join(www, 'app.js'), js);
 let fmt = readFileSync(join(site, 'formatos.js'), 'utf8').replace(/LIB\.mammoth = 'https:[^']+'/, "LIB.mammoth = 'vendor/mammoth.js'");
 if (/cdn\.jsdelivr|cdnjs/.test(fmt)) throw new Error('Sobrou CDN no formatos.js');
 writeFileSync(join(www, 'formatos.js'), fmt);
-
-await poeVoz(www, join(app, '.cache'), true);
 
 console.log('www/ pronta:', pacotes.size, 'pacotes de letra');
