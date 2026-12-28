@@ -22,14 +22,14 @@ A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta pa
 
 ### Biblioteca grátis
 - **80 clássicos em português** prontos para ler: Machado de Assis, José de Alencar, Aluísio Azevedo, Raul Pompeia, Júlia Lopes de Almeida, Gonçalves Dias, Eça de Queirós, Camões, Camilo, Garrett, Florbela Espanca, Sá-Carneiro, Raul Brandão e outros, além de Victor Hugo traduzido por Machado de Assis.
-- Busca por título ou autor, filtros (Brasil, Portugal, romance, contos, poesia, teatro), sinopse de cada livro e download com um toque.
+- Organizada em **prateleiras** (Comece por aqui, Machado de Assis, Eça de Queirós, Poesia…), com busca por título ou autor, filtros (Brasil, Portugal, romance, contos, poesia, teatro, crônicas, traduzidos), sinopse de cada livro e download com um toque.
 - Todos em domínio público, do [Projeto Gutenberg](https://www.gutenberg.org/). Os livros ficam na pasta [`acervo/`](acervo) e só são baixados quando você escolhe.
 
 ### PDF vira livro
 - O texto do PDF é refeito: junta as linhas quebradas, separa os parágrafos, tira cabeçalho, rodapé e número de página, e mantém **negrito, itálico e imagens**.
 - **Acha os capítulos sozinha**: pelo sumário do PDF; se não tiver, lendo o **sumário impresso** nas primeiras páginas; ou pelos títulos repetidos ("Capítulo 3", "Parte 2"…).
 - Quer ver o original? Um toque e você vê as **páginas originais** (com as margens brancas cortadas), na mesma página em que estava.
-- Também abre **EPUB**, **TXT** e quadrinhos **CBZ**. No EPUB, quando o livro inteiro vem num arquivo só (comum no Gutenberg), ele é dividido nos capítulos de verdade.
+- Também abre **EPUB**, **TXT** e quadrinhos **CBZ**. No EPUB, quando o livro inteiro vem num arquivo só (comum no Gutenberg), ele é dividido nos capítulos de verdade; capítulos enormes viram partes menores, para abrir rápido no celular.
 
 ### Do seu jeito
 - 6 temas: Papel, Sépia, Cinza, Noite, Preto e **E-ink**.
@@ -45,6 +45,7 @@ A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta pa
 - **Busca** no livro inteiro (sem se preocupar com acentos).
 - **Personagens e termos (X-Ray)**: os nomes que mais aparecem e onde aparecem.
 - **Ouça o livro**: leitura em voz alta que grifa a frase e vira as páginas sozinha, com **timer para dormir**.
+- **Voz natural**: vozes feitas por inteligência artificial ([Piper](https://github.com/rhasspy/piper)) que rodam **dentro do aparelho**, soam bem mais humanas e funcionam sem internet depois de baixadas (uns 90 MB na primeira vez). Quatro vozes do Brasil e uma de Portugal.
 - **Leitura rápida** (uma palavra por vez, com a letra-foco destacada).
 - **Régua de leitura** para não perder a linha.
 - **Sons ambiente**: chuva, tempestade, lareira e mar, gerados no próprio aparelho.
@@ -53,7 +54,9 @@ A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta pa
 ### Hábito
 - "**Onde parei?**": ao voltar depois de um tempo, mostra o trecho em que você parou.
 - Quanto falta para acabar o capítulo e o livro, no **seu** ritmo de leitura.
-- Meta diária, dias seguidos lendo, minutos por dia e palavras por minuto.
+- Meta diária, dias seguidos lendo (e o seu recorde), minutos por dia e palavras por minuto.
+- **Meta de livros no ano**, com as capas dos livros que você terminou e um aviso de quanto falta.
+- **Mapa de calor** dos últimos 6 meses e o ranking de onde foi o seu tempo de leitura.
 
 ### Funciona como app
 - Instale na tela inicial (PWA) e abra PDFs e EPUBs direto pelo sistema.
@@ -95,12 +98,13 @@ O APK é compilado pelo próprio GitHub a partir deste código ([veja o processo
 
 ## Privacidade
 
-Nada é enviado para servidor nenhum. Os livros, destaques e o progresso ficam guardados no próprio navegador (IndexedDB). A internet só é usada para baixar as bibliotecas e fontes na primeira vez, e quando você consulta o dicionário ou a Wikipédia.
+Nada é enviado para servidor nenhum. Os livros, destaques e o progresso ficam guardados no próprio navegador (IndexedDB). A internet só é usada para baixar as bibliotecas e fontes na primeira vez, os livros da biblioteca grátis e a voz natural quando você escolhe, e quando você consulta o dicionário ou a Wikipédia. A voz natural fala o texto dentro do próprio aparelho: nada do livro sai dele.
 
 ## Feito com
 
 - [PDF.js](https://mozilla.github.io/pdf.js/) (Mozilla): lê e desenha os PDFs
 - [fflate](https://github.com/101arrowz/fflate): abre EPUB e CBZ
+- [Piper](https://github.com/rhasspy/piper) e as [vozes Piper](https://huggingface.co/rhasspy/piper-voices) (MIT), [ONNX Runtime Web](https://onnxruntime.ai/) (MIT) e [piper-phonemize](https://github.com/rhasspy/piper-phonemize) em WebAssembly ([build da Diffusion Studio](https://github.com/diffusion-studio/vits-web), com espeak-ng, GPL-3): a voz natural, baixada só quando você escolhe
 - [Fontsource](https://fontsource.org/): Literata, Source Serif 4, EB Garamond, Merriweather, Inter, Atkinson Hyperlegible e OpenDyslexic
 - [Wikcionário](https://pt.wiktionary.org/), [Dicionário Aberto](https://dicionario-aberto.net/) e [Wikipédia](https://pt.wikipedia.org/)
 - Livro de exemplo e biblioteca grátis: obras em domínio público do [Projeto Gutenberg](https://www.gutenberg.org/)

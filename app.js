@@ -854,22 +854,37 @@ async function carregaAcervo() {
   return ACV.lista;
 }
 const naEstante = (b, livros) => livros.find(l => l.acervo === b.arq || semAcento(l.titulo) === semAcento(b.t));
+const cardAcervo = (b, livros, i = 0) => { const tem = naEstante(b, livros); return `<div class="card acv" data-acv="${b.arq}" tabindex="0" style="--i:${Math.min(i, 14)}">${tem ? '<span class="selo-novo selo-tem">NA ESTANTE</span>' : ''}${capaHTML({ id: 'acv:' + b.arq, titulo: b.t, autor: b.a })}<div class="card-tit">${esc(b.t)}</div><div class="card-aut">${esc(b.a)}</div><div class="card-prog">${b.g} · ${b.ano}</div></div>`; };
+const FILEIRAS = [
+  { t: 'Comece por aqui', arqs: ['memorias-postumas-de-bras-cubas.epub', 'o-cortico.epub', 'os-maias.epub', 'iracema.epub', 'o-ateneu.epub', 'amor-de-perdicao.epub', 'a-escrava-isaura.epub', 'o-primo-basilio.epub', 'os-trabalhadores-do-mar.epub', 'quincas-borba.epub', 'a-cidade-e-as-serras.epub', 'o-misterio-da-estrada-de-sintra.epub', 'os-lusiadas.epub', 'inocencia.epub'] },
+  { t: 'Machado de Assis', f: b => /^Machado de Assis$/.test(b.a), ver: 'q:Machado de Assis' },
+  { t: 'Romances brasileiros', f: b => b.pais === 'BR' && b.g === 'Romance' && !/^Machado/.test(b.a) },
+  { t: 'Eça de Queirós', f: b => /^Eça de Queirós/.test(b.a), ver: 'q:Eça de Queirós' },
+  { t: 'Romances portugueses', f: b => b.pais === 'PT' && b.g === 'Romance' && !/^Eça/.test(b.a) },
+  { t: 'Poesia', f: b => b.g === 'Poesia', ver: 'f:Poesia' },
+  { t: 'Contos, crônicas e teatro', f: b => /Contos|Crônica|Teatro/.test(b.g) },
+  { t: 'Traduzidos por grandes autores', f: b => b.pais === 'MUNDO', ver: 'f:MUNDO' }
+];
+function setasFileira(el) { const t = el.parentElement, at = () => { t.querySelector('.esq').hidden = el.scrollLeft < 8; t.querySelector('.dir').hidden = el.scrollLeft + el.clientWidth > el.scrollWidth - 8; }; el.onscroll = at; at(); }
 async function mostraAcervo(livros) {
   const sec = $('#acervo-sec'); const lista = await carregaAcervo();
   if (!lista.length) { sec.hidden = true; return; }
   sec.hidden = false;
   const q = semAcento(ACV.busca.trim());
   const f = lista.filter(b => (ACV.filtro === 'todos' || b.pais === ACV.filtro || b.g === ACV.filtro) && (!q || semAcento(`${b.t} ${b.a} ${b.g} ${b.s}`).includes(q)));
+  const fileiras = ACV.filtro === 'todos' && !q && !ACV.tudo;
+  $('#acvGrade').hidden = fileiras; $('#acvFileiras').hidden = !fileiras;
+  if (fileiras) { $('#acvFileiras').innerHTML = FILEIRAS.map(fl => { const ls = fl.arqs ? fl.arqs.map(a => lista.find(b => b.arq === a)).filter(Boolean) : lista.filter(fl.f); return ls.length ? `<section class="fileira"><div class="fileira-tit"><h3>${fl.t}</h3><span>${plural(ls.length, 'livro')}</span>${fl.ver ? `<button class="link" data-ver="${fl.ver}" type="button">Ver todos</button>` : ''}</div><div class="fileira-trilho"><button class="fileira-seta esq" data-seta="-1" aria-label="Voltar" type="button" hidden>‹</button><div class="fileira-livros">${ls.map((b, i) => cardAcervo(b, livros, i)).join('')}</div><button class="fileira-seta dir" data-seta="1" aria-label="Mais livros" type="button">›</button></div></section>` : ''; }).join(''); $('#acvMais').hidden = true; $$('.fileira-livros').forEach(setasFileira); return; }
   const mostra = ACV.tudo || q ? f : f.slice(0, 12);
   $$('#acvFiltros button').forEach(b => b.classList.toggle('on', b.dataset.f === ACV.filtro));
-  $('#acvGrade').innerHTML = mostra.map(b => { const tem = naEstante(b, livros); return `<div class="card acv" data-acv="${b.arq}" tabindex="0">${tem ? '<span class="selo-novo selo-tem">NA ESTANTE</span>' : ''}${capaHTML({ id: 'acv:' + b.arq, titulo: b.t, autor: b.a })}<div class="card-tit">${esc(b.t)}</div><div class="card-aut">${esc(b.a)}</div><div class="card-prog">${b.g} · ${b.ano}</div></div>`; }).join('') || `<p class="acv-nada">Nenhum livro com "${esc(ACV.busca)}".</p>`;
+  $('#acvGrade').innerHTML = mostra.map((b, i) => cardAcervo(b, livros, i)).join('') || `<p class="acv-nada">Nenhum livro com "${esc(ACV.busca)}".</p>`;
   $('#acvMais').hidden = ACV.tudo || !!q || f.length <= 12;
   $('#acvMais').textContent = `Ver todos os ${f.length} livros`;
 }
 async function escolheAcervo(arq) {
   const b = ACV.lista.find(x => x.arq === arq); if (!b) return;
   const livros = await DB.todos('livros'), tem = naEstante(b, livros);
-  const v = await dialogo({ titulo: b.t, html: `<p class="acv-autor">${esc(b.a)} · ${b.ano} · ${b.pais === 'BR' ? 'Brasil' : 'Portugal'}</p><p>${esc(b.s)}</p><p class="acv-info">${b.g} · EPUB · ${b.kb < 1000 ? b.kb + ' KB' : (b.kb / 1024).toFixed(1).replace('.', ',') + ' MB'} · domínio público, do <a href="https://www.gutenberg.org/ebooks/${b.pg}" target="_blank" rel="noopener">Projeto Gutenberg</a></p>`, botoes: [{ t: 'Fechar', v: false }, tem ? { t: 'Abrir', v: 'abrir', pri: true } : { t: 'Baixar e ler', v: 'baixar', pri: true }] });
+  const v = await dialogo({ titulo: b.t, html: `<div class="acv-det">${capaHTML({ id: 'acv:' + b.arq, titulo: b.t, autor: b.a })}<div><p class="acv-autor">${esc(b.a)} · ${b.ano} · ${{ BR: 'Brasil', PT: 'Portugal', MUNDO: 'tradução' }[b.pais] || ''}</p><p>${esc(b.s)}</p></div></div><p class="acv-info">${b.g} · EPUB · ${b.kb < 1000 ? b.kb + ' KB' : (b.kb / 1024).toFixed(1).replace('.', ',') + ' MB'} · domínio público, do <a href="https://www.gutenberg.org/ebooks/${b.pg}" target="_blank" rel="noopener">Projeto Gutenberg</a></p>`, botoes: [{ t: 'Fechar', v: false }, tem ? { t: 'Abrir', v: 'abrir', pri: true } : { t: 'Baixar e ler', v: 'baixar', pri: true }] });
   if (v === 'abrir') return abreLivro(tem.id);
   if (v !== 'baixar') return;
   try {
@@ -888,10 +903,35 @@ async function escolheAcervo(arq) {
 const urlsCapa = new Map();
 // cores de capa de livro de tecido: vinho, marinho, verde-garrafa, mostarda, terracota, petróleo, ameixa, grafite…
 const CORES_CAPA = [['#7a2630', '#4a141b'], ['#22385e', '#111d36'], ['#2f5a43', '#173325'], ['#a77a2a', '#6b4b14'], ['#a4492d', '#632a17'], ['#1f5560', '#0f3138'], ['#5b2c55', '#341731'], ['#3b3f45', '#1f2226'], ['#8c5a3c', '#55351f'], ['#46612f', '#283a19'], ['#b2883f', '#7a5a22'], ['#2b4a7a', '#162a4a']];
+/* capa feita na hora para livro sem capa: cor de tecido + um de quatro desenhos (sempre o mesmo para o mesmo título) */
+function capaGerada(l) {
+  const k = [...l.titulo].reduce((s, c) => Math.imul(s ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+  const [a, b] = CORES_CAPA[k % CORES_CAPA.length], est = (k >>> 5) % 4, aut = esc((l.autor || ' ').split(' · ')[0]), tit = esc(l.titulo);
+  const ini = esc(([...semAcento(l.titulo).replace(/^(o|a|os|as|um|uma)\s+/i, '').trim()][0] || '').toUpperCase());
+  const fundo = `background:linear-gradient(160deg,${a},${b})${';--cg-tam:' + Math.min(1, 8.6 / Math.max(...l.titulo.split(/\s+/).map(w => w.length))).toFixed(2)}`;
+  if (est === 1) return `<div class="capa-gerada cg-filete" style="${fundo}"><i class="cg-reg"></i><span>${aut}</span><b>${tit}</b><em>❦</em><i class="cg-reg"></i></div>`;
+  if (est === 2) return `<div class="capa-gerada cg-rotulo" style="${fundo}"><div class="cg-papel"><b>${tit}</b><i></i><span>${aut}</span></div></div>`;
+  if (est === 3) return `<div class="capa-gerada cg-inicial" style="${fundo}"><u aria-hidden="true">${ini}</u><b>${tit}</b><span>${aut}</span></div>`;
+  return `<div class="capa-gerada${k & 8 ? ' moldura' : ''}" style="${fundo}"><span>${aut}</span><b>${tit}</b><i></i></div>`;
+}
+/* cor média da capa (para o fundo do "continuar lendo") */
+const _corCapa = new Map();
+async function corDaCapa(l) {
+  if (_corCapa.has(l.id)) return _corCapa.get(l.id);
+  let cor = null;
+  if (l.capa) try {
+    const bm = await createImageBitmap(l.capa), cv = new OffscreenCanvas(12, 18), g = cv.getContext('2d'); g.drawImage(bm, 0, 0, 12, 18); bm.close();
+    const d = g.getImageData(0, 0, 12, 18).data; let r = 0, gg = 0, bb = 0, p = 0;
+    for (let i = 0; i < d.length; i += 4) { const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]), w = 1 + (mx - mn) / 40; r += d[i] * w; gg += d[i + 1] * w; bb += d[i + 2] * w; p += w; } // cores vivas pesam mais
+    cor = `rgb(${Math.round(r / p)},${Math.round(gg / p)},${Math.round(bb / p)})`;
+  } catch { }
+  if (!cor) { const k = [...l.titulo].reduce((s, c) => Math.imul(s ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261); cor = CORES_CAPA[k % CORES_CAPA.length][0]; }
+  _corCapa.set(l.id, cor); return cor;
+}
 function capaHTML(l) {
   let frente;
   if (l.capa) { if (!urlsCapa.has(l.id)) urlsCapa.set(l.id, URL.createObjectURL(l.capa)); frente = `<img src="${urlsCapa.get(l.id)}" alt="" loading="lazy">`; }
-  else { const k = [...l.titulo].reduce((s, c) => Math.imul(s ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261); const [a, b] = CORES_CAPA[k % CORES_CAPA.length]; frente = `<div class="capa-gerada${k & 8 ? ' moldura' : ''}" style="background:linear-gradient(160deg,${a},${b})"><span>${esc(l.autor || ' ')}</span><b>${esc(l.titulo)}</b><i></i></div>`; }
+  else frente = capaGerada(l);
   return `<div class="capa3d"><div class="c3"><div class="lomb"></div><div class="frente">${frente}</div><div class="pags"></div></div></div>`;
 }
 function tempoRestante(l, e) {
@@ -913,12 +953,19 @@ async function mostraEstante() {
   if (rec) {
     const e = E[rec.id], m = tempoRestante(rec, e), pct = Math.round((e.pct || 0) * 100);
     let trecho = '';
-    try { if (e.modo !== 'orig') { const c = await DB.get('conteudo', rec.id); const t = textoDeHtml(c.caps[e.cap]?.html || ''); trecho = t.slice(e.off, e.off + 260).replace(/([.!?:…]['"”»]?)(?=[\p{Lu}“«])/gu, '$1 ').replace(/\s+/g, ' ').trim(); trecho = trecho.replace(/\s\S*$/, '') + '…'; } } catch { }
+    try { if (e.modo !== 'orig') { const c = await DB.get('conteudo', rec.id); let t = textoDeHtml(c.caps[e.cap]?.html || ''), off = e.off;
+      // livro ainda no começo: mostra o primeiro parágrafo de verdade (não o índice nem a folha de rosto)
+      if ((e.pct || 0) < .01) for (let k = e.cap; k < Math.min(c.caps.length, e.cap + 8); k++) { const tp = document.createElement('template'); tp.innerHTML = c.caps[k].html; const p = [...tp.content.querySelectorAll('p, div')].find(x => !x.querySelector('p, div') && x.textContent.replace(/\s+/g, ' ').trim().length > 160 && !/gutenberg|ebook|copyright/i.test(x.textContent)); if (p) { t = p.textContent; off = 0; break; } }
+      trecho = t.slice(off, off + 260).replace(/([.!?:…]['"”»]?)(?=[\p{Lu}“«])/gu, '$1 ').replace(/\s+/g, ' ').trim(); trecho = trecho.replace(/\s\S*$/, '') + '…'; } } catch { }
     cont.hidden = false;
-    cont.innerHTML = `<div class="cont-card" data-id="${rec.id}">${capaHTML(rec)}<div><div class="cont-rot">Continuar lendo · ${quando(e.ultimo)}</div><h2>${esc(rec.titulo)}</h2><div class="cont-autor">${esc(rec.autor)}</div>${trecho ? `<p class="cont-trecho">${esc(trecho)}</p>` : ''}<div class="cont-prog"><div class="barra-prog"><i style="width:${pct}%"></i></div><span>${pct}% lido${m && e.modo !== 'orig' ? ` · faltam uns ${fmtMin(m)}` : ''}</span></div></div></div>`;
+    const cor = await corDaCapa(rec), dias = await DB.todos('dias').catch(() => []), D = Object.fromEntries(dias.map(d => [d.dia, d])), hojeMin = Math.round((D[hoje()]?.seg || 0) / 60);
+    let seq = 0; for (let k = 0; k < 3650; k++) { const d = new Date(); d.setDate(d.getDate() - k); if ((D[hoje(d)]?.seg || 0) >= Math.min(5, conf.meta) * 60) seq++; else if (k > 0) break; }
+    const fr = Math.min(1, hojeMin / conf.meta), C_ = 2 * Math.PI * 26;
+    const hojeHTML = `<button class="cont-hoje" data-estat type="button" title="Seu hábito de leitura"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--linha)" stroke-width="6"/><circle cx="32" cy="32" r="26" fill="none" stroke="var(--acento)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${C_}" stroke-dashoffset="${C_ * (1 - fr)}" transform="rotate(-90 32 32)"/></svg><b>${hojeMin}<small>/${conf.meta}</small></b><span>min hoje</span>${seq > 1 ? `<em>🔥 ${seq} dias seguidos</em>` : ''}</button>`;
+    cont.innerHTML = `<div class="cont-card" data-id="${rec.id}" style="--amb:${cor}">${capaHTML(rec)}<div><div class="cont-rot">Continuar lendo · ${quando(e.ultimo)}</div><h2>${esc(rec.titulo)}</h2><div class="cont-autor">${esc(rec.autor)}</div>${trecho ? `<p class="cont-trecho">${esc(trecho)}</p>` : ''}<div class="cont-prog"><div class="barra-prog"><i style="width:${pct}%"></i></div><span>${pct}% lido${m && e.modo !== 'orig' ? ` · faltam uns ${fmtMin(m)}` : ''}</span></div></div>${hojeHTML}</div>`;
   } else cont.hidden = true;
   mostraAcervo(livros);
-  $('#prateleira').innerHTML = livros.map(l => { const e = E[l.id] || {}, pct = Math.round((e.pct || 0) * 100); return `<div class="card" data-id="${l.id}" tabindex="0">${!e.ultimo ? '<span class="selo-novo">NOVO</span>' : ''}<button class="card-menu" data-menu="${l.id}" title="Opções" aria-label="Opções do livro"><svg><use href="#i-pontos"/></svg></button>${capaHTML(l)}<div class="card-tit">${esc(l.titulo)}</div>${l.autor ? `<div class="card-aut">${esc(l.autor)}</div>` : ''}<div class="card-prog">${pct >= 99 ? '✓ Lido' : e.ultimo ? `<div class="barra-prog"><i style="width:${pct}%"></i></div>${pct}%` : `${l.tipo.toUpperCase()}${l.paginas ? ` · ${l.paginas} págs.` : ''}`}</div></div>`; }).join('');
+  $('#prateleira').innerHTML = livros.map((l, i) => { const e = E[l.id] || {}, pct = Math.round((e.pct || 0) * 100); return `<div class="card" data-id="${l.id}" tabindex="0" style="--i:${Math.min(i, 14)}">${!e.ultimo ? '<span class="selo-novo">NOVO</span>' : ''}<button class="card-menu" data-menu="${l.id}" title="Opções" aria-label="Opções do livro"><svg><use href="#i-pontos"/></svg></button>${capaHTML(l)}<div class="card-tit">${esc(l.titulo)}</div>${l.autor ? `<div class="card-aut">${esc(l.autor)}</div>` : ''}<div class="card-prog">${pct >= 99 ? '✓ Lido' : e.ultimo ? `<div class="barra-prog"><i style="width:${pct}%"></i></div>${pct}%` : `${l.tipo.toUpperCase()}${l.paginas ? ` · ${l.paginas} págs.` : ''}`}</div></div>`; }).join('');
 }
 async function menuLivro(id) {
   const l = await DB.get('livros', id), e = await DB.get('estado', id);
@@ -942,6 +989,9 @@ function liga() {
   $$('.ordem button').forEach(b => b.onclick = () => { conf.ordem = b.dataset.ord; salvaConf(); mostraEstante(); });
   $('#estante').addEventListener('click', e => {
     const m = e.target.closest('[data-menu]'); if (m) { e.stopPropagation(); menuLivro(m.dataset.menu); return; }
+    if (e.target.closest('[data-estat]')) { estatisticas(); return; }
+    const st = e.target.closest('[data-seta]'); if (st) { const l = st.parentElement.querySelector('.fileira-livros'); l.scrollBy({ left: +st.dataset.seta * l.clientWidth * .85, behavior: 'smooth' }); return; }
+    const vt = e.target.closest('[data-ver]'); if (vt) { const [tp, v] = [vt.dataset.ver.slice(0, 1), vt.dataset.ver.slice(2)]; if (tp === 'f') ACV.filtro = v; else { ACV.busca = v; $('#acvBusca').value = v; } ACV.tudo = true; DB.todos('livros').then(mostraAcervo); $('#acervo-sec').scrollIntoView({ behavior: 'smooth' }); return; }
     const ac = e.target.closest('[data-acv]'); if (ac) { escolheAcervo(ac.dataset.acv); return; }
     const fl = e.target.closest('#acvFiltros button'); if (fl) { ACV.filtro = fl.dataset.f; ACV.tudo = false; DB.todos('livros').then(mostraAcervo); return; }
     if (e.target.closest('#acvMais')) { ACV.tudo = true; DB.todos('livros').then(mostraAcervo); return; }
