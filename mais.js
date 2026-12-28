@@ -328,6 +328,208 @@ async function capituloEmMP3() {
   finally { if (telaPedida && !L.aberto) soltaTela(); }
 }
 
+/* ---------------- central de destaques (todos os livros) ---------------- */
+const NOMES_COR = { amarelo: 'Amarelo', verde: 'Verde', azul: 'Azul', rosa: 'Rosa', sublinhado: 'Sublinhado' };
+async function todosDestaques() {
+  const [livros, estados] = await Promise.all([DB.todos('livros'), DB.todos('estado')]);
+  const L_ = Object.fromEntries(livros.map(l => [l.id, l])), out = [];
+  for (const e of estados) for (const d of e.destaques || []) if (L_[e.id]) out.push({ ...d, livro: L_[e.id] });
+  return out.sort((a, b) => (b.quando || 0) - (a.quando || 0));
+}
+async function janelaDestaques() {
+  const D = await todosDestaques();
+  if (!D.length) { await dialogo({ titulo: 'Seus destaques', html: '<p>Nenhum destaque ainda. Durante a leitura, selecione um trecho (arraste com o mouse ou segure o dedo numa palavra) e escolha uma cor.</p>' }); return; }
+  const cores = [...new Set(D.map(d => d.cor))], livros = [...new Set(D.map(d => d.livro.id))].length;
+  const html = `<div class="dst-topo"><label class="acv-busca"><svg><use href="#i-busca"/></svg><input id="dstBusca" type="search" placeholder="Buscar nos destaques e notas…" aria-label="Buscar nos destaques"></label>
+    <div class="dst-cores"><button class="on" data-dstcor="">Todas</button>${cores.map(c => `<button data-dstcor="${c}"><i class="pinta-${c}"></i>${NOMES_COR[c] || c}</button>`).join('')}</div></div>
+    <div class="dst-lista">${D.map(d => `<button class="dst-item" data-dstl="${d.livro.id}" data-dstc="${d.cap}" data-dsta="${d.a}" data-cor="${d.cor}" data-busca="${esc((d.txt + ' ' + (d.nota || '') + ' ' + d.livro.titulo).toLowerCase())}"><q class="pinta-${d.cor}">${esc(d.txt.length > 420 ? d.txt.slice(0, 420) + '…' : d.txt)}</q>${d.nota ? `<span class="dn">✎ ${esc(d.nota)}</span>` : ''}<small>${esc(d.livro.titulo)} · ${quando(d.quando)}</small></button>`).join('')}</div>
+    <p class="dst-nada" hidden>Nada encontrado.</p>`;
+  const v = await dialogo({ titulo: `Seus destaques · ${D.length} em ${plural(livros, 'livro')}`, html, botoes: [{ t: 'Baixar tudo (.md)', v: 'md' }, { t: 'Fechar', v: false, pri: true }] });
+  if (v === 'md') {
+    let md = `# Meus destaques\n\nExportado da Cabeceira em ${new Date().toLocaleDateString('pt-BR')}\n`; let liv = null;
+    for (const d of [...D].sort((a, b) => a.livro.titulo.localeCompare(b.livro.titulo, 'pt') || a.cap - b.cap || a.a - b.a)) { if (d.livro.id !== liv) { liv = d.livro.id; md += `\n## ${d.livro.titulo}${d.livro.autor ? ` — ${d.livro.autor}` : ''}\n`; } md += `\n> ${d.txt.replace(/\n/g, ' ')}\n${d.nota ? `\n**Nota:** ${d.nota}\n` : ''}`; }
+    await salvaArquivo(new Blob([md], { type: 'text/markdown' }), 'meus-destaques.md');
+  }
+}
+function filtraDestaques() {
+  const q = ($('#dstBusca')?.value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(), cor = $('.dst-cores .on')?.dataset.dstcor || '';
+  let n = 0; for (const it of $$('.dst-item')) { const ok = (!cor || it.dataset.cor === cor) && (!q || it.dataset.busca.normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q)); it.hidden = !ok; n += ok; }
+  const nada = $('.dst-nada'); if (nada) nada.hidden = n > 0;
+}
+document.addEventListener('input', e => { if (e.target.id === 'dstBusca') filtraDestaques(); });
+document.addEventListener('click', async e => {
+  const c = e.target.closest('[data-dstcor]'); if (c) { $$('.dst-cores button').forEach(b => b.classList.toggle('on', b === c)); filtraDestaques(); return; }
+  const it = e.target.closest('[data-dstl]'); if (it) { $('#dlg').close(); await irAoDestaque(it.dataset.dstl, +it.dataset.dstc, +it.dataset.dsta); return; }
+  if (e.target.closest('[data-todosdest]')) { e.preventDefault(); e.stopPropagation(); if (L.aberto) fechaPaineis(); janelaDestaques(); return; }
+  const rl = e.target.closest('[data-relembre]'); if (rl) { e.stopPropagation(); if (rl.dataset.relembre === 'outro') { _relembreN++; mostraRelembre(); } else irAoDestaque(rl.dataset.id, +rl.dataset.cap, +rl.dataset.a); }
+}, true);
+async function irAoDestaque(id, cap, a) {
+  if (!L.aberto || L.id !== id) await abreLivro(id);
+  if (L.modo === 'orig') await trocaModo();
+  L.hist.push({ cap: L.cap, off: offInicioPag() }); await vaiPara(cap, a); salvaPos();
+  try { const d = L.est.destaques.find(x => x.cap === cap && x.a === a); if (d) { CSS.highlights.set('busca', new Highlight(rangeDe(d.a, d.b))); setTimeout(() => CSS.highlights.delete('busca'), 2500); } } catch { }
+}
+// "relembre": um destaque antigo na tela inicial (muda a cada dia, ou no "outro")
+let _relembreN = 0;
+async function mostraRelembre() {
+  const el = $('#relembre'); if (!el) return;
+  const D = (await todosDestaques()).filter(d => d.txt.length > 30 && d.txt.length < 600);
+  if (!D.length) { el.hidden = true; return; }
+  const dia = Math.floor(Date.now() / 864e5), d = D[(dia * 7919 + _relembreN) % D.length];
+  el.hidden = false;
+  el.innerHTML = `<div class="rel-card"><div class="rel-rot">Relembre um destaque</div><blockquote class="pinta-${d.cor}">${esc(d.txt)}</blockquote>${d.nota ? `<p class="rel-nota">✎ ${esc(d.nota)}</p>` : ''}<div class="rel-pe"><span>${esc(d.livro.titulo)}${d.livro.autor ? ` · ${esc(d.livro.autor)}` : ''} · ${quando(d.quando)}</span><span class="rel-acoes">${D.length > 1 ? '<button class="link" data-relembre="outro">Outro</button>' : ''}<button class="link" data-relembre="ir" data-id="${d.livro.id}" data-cap="${d.cap}" data-a="${d.a}">Abrir no livro</button><button class="link" data-todosdest>Todos (${D.length})</button></span></div></div>`;
+}
+
+/* ---------------- virar sozinho ---------------- */
+// "No meu ritmo" usa a sua velocidade de leitura medida; pausa com o menu aberto, painel, voz ou seleção
+const Auto = { acum: 0, ult: 0, tick: Date.now() };
+function segundosAuto() {
+  const v = L.autoVirar; if (!v) return 0;
+  if (v !== 'ritmo') return v;
+  if (L.modo === 'orig') return 45;
+  const vel = L.est?.vel || +localStorage.getItem('cabeceira.vel') || 1100;
+  return Math.max(8, Math.min(300, L.cpp * L.n / vel * 60 * 1.08));
+}
+function ligaAuto(v) {
+  L.autoVirar = v; Auto.acum = 0; Auto.ult = L.tVirada;
+  if (v) toast(`Virando sozinho a cada ${Math.round(segundosAuto())} s${v === 'ritmo' ? ' (no seu ritmo)' : ''}. Toque no meio da tela para pausar`, 4500);
+}
+setInterval(() => {
+  const agora = Date.now(), dt = agora - Auto.tick; Auto.tick = agora;
+  let bar = $('#autoBarra');
+  const seg = L.aberto ? segundosAuto() : 0;
+  if (!seg) { if (bar) bar.hidden = true; return; }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'autoBarra'; bar.innerHTML = '<i></i>'; $('#leitor').append(bar); }
+  if (L.tVirada !== Auto.ult) { Auto.ult = L.tVirada; Auto.acum = 0; } // virou na mão: recomeça a contar
+  const parado = document.hidden || document.body.classList.contains('ui') || !$('#painel').hidden || $('#dlg').open || Voz.ativo || !$('#rapida').hidden || L.animando || !!getSelection().toString().trim() || !$('#pop').hidden || !$('#menuSel').hidden;
+  bar.hidden = false; bar.classList.toggle('pausa', parado);
+  if (!parado) Auto.acum += Math.min(dt, 1000);
+  bar.firstChild.style.width = Math.min(100, Auto.acum / (seg * 10)) + '%';
+  if (Auto.acum >= seg * 1000) { Auto.acum = 0; L.viraSozinho = true; const antes = L.modo === 'orig' ? O.pag : L.cap + ':' + L.pag; Promise.resolve(vira(1)).finally(() => { L.viraSozinho = false; Auto.ult = L.tVirada; if ((L.modo === 'orig' ? O.pag : L.cap + ':' + L.pag) === antes) L.autoVirar = 0; /* chegou no fim */ }); }
+}, 200);
+
+/* ---------------- ampliar imagens: pinça, roda do mouse, arrastar, toque duplo ---------------- */
+const Visor = { z: 1, x: 0, y: 0, pts: new Map(), ini: null, ultToque: 0 };
+function abreVisor(src, alt = '') {
+  let v = $('#visor');
+  if (!v) {
+    v = document.createElement('div'); v.id = 'visor'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-label', 'Imagem ampliada');
+    v.innerHTML = `<img alt=""><div class="visor-barra"><button class="btn-ic" data-vz="-1" aria-label="Diminuir">−</button><span id="visorZ">100%</span><button class="btn-ic" data-vz="1" aria-label="Aumentar">+</button><button class="btn-ic" data-vz="0" aria-label="Fechar"><svg><use href="#i-x"/></svg></button></div><p class="visor-dica"></p>`;
+    document.body.append(v);
+    const img = v.querySelector('img');
+    v.addEventListener('click', e => { const b = e.target.closest('[data-vz]'); if (b) { e.stopPropagation(); +b.dataset.vz ? zoomVisor(Visor.z * (+b.dataset.vz > 0 ? 1.5 : 1 / 1.5)) : fechaVisor(); } });
+    v.addEventListener('wheel', e => { e.preventDefault(); zoomVisor(Visor.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY); }, { passive: false });
+    img.addEventListener('pointerdown', e => { e.preventDefault(); img.setPointerCapture(e.pointerId); Visor.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); Visor.ini = { z: Visor.z, x: Visor.x, y: Visor.y, pts: new Map(Visor.pts), moveu: false }; });
+    img.addEventListener('pointermove', e => {
+      if (!Visor.pts.has(e.pointerId) || !Visor.ini) return; Visor.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const I = Visor.ini, a = [...I.pts.values()], b = [...Visor.pts.values()];
+      if (b.length >= 2 && a.length >= 2) { const d0 = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), d1 = Math.hypot(b[0].x - b[1].x, b[0].y - b[1].y); Visor.z = Math.max(1, Math.min(8, I.z * d1 / d0)); I.moveu = true; }
+      else { const p0 = I.pts.get(e.pointerId); if (p0) { const dx = e.clientX - p0.x, dy = e.clientY - p0.y; if (Math.abs(dx) + Math.abs(dy) > 4) I.moveu = true; Visor.x = I.x + dx; Visor.y = I.y + dy; } }
+      aplicaVisor();
+    });
+    const solta = e => {
+      Visor.pts.delete(e.pointerId); const I = Visor.ini;
+      if (!Visor.pts.size) {
+        if (I && !I.moveu) { const agora = Date.now(); if (agora - Visor.ultToque < 320) zoomVisor(Visor.z > 1.2 ? 1 : 2.5, e.clientX, e.clientY); Visor.ultToque = agora; }
+        Visor.ini = null; if (Visor.z <= 1.02) { Visor.x = Visor.y = 0; aplicaVisor(); }
+      } else Visor.ini = { z: Visor.z, x: Visor.x, y: Visor.y, pts: new Map(Visor.pts), moveu: true };
+    };
+    img.addEventListener('pointerup', solta); img.addEventListener('pointercancel', solta);
+    v.addEventListener('pointerdown', e => { if (e.target === v) fechaVisor(); });
+  }
+  Object.assign(Visor, { z: 1, x: 0, y: 0 }); Visor.pts.clear();
+  v.querySelector('img').src = src; v.querySelector('img').alt = alt || '';
+  v.querySelector('.visor-dica').textContent = (alt && alt.length > 2 ? alt + ' · ' : '') + (matchMedia('(pointer: coarse)').matches ? 'Pince para ampliar · toque duplo' : 'Roda do mouse para ampliar · arraste para mover');
+  v.hidden = false; requestAnimationFrame(() => v.classList.add('on')); aplicaVisor();
+}
+function zoomVisor(z, cx = innerWidth / 2, cy = innerHeight / 2) {
+  z = Math.max(1, Math.min(8, z)); const k = z / Visor.z;
+  Visor.x = (Visor.x - (cx - innerWidth / 2)) * k + (cx - innerWidth / 2); Visor.y = (Visor.y - (cy - innerHeight / 2)) * k + (cy - innerHeight / 2);
+  Visor.z = z; if (z === 1) Visor.x = Visor.y = 0; aplicaVisor();
+}
+function aplicaVisor() { const v = $('#visor'); if (!v) return; v.querySelector('img').style.transform = `translate(${Visor.x}px, ${Visor.y}px) scale(${Visor.z})`; $('#visorZ').textContent = Math.round(Visor.z * 100) + '%'; }
+function fechaVisor() { const v = $('#visor'); if (!v || v.hidden) return false; v.classList.remove('on'); setTimeout(() => { v.hidden = true; }, 160); return true; }
+window.abreVisor = abreVisor; window.fechaVisor = fechaVisor;
+addEventListener('keydown', e => { const v = $('#visor'); if (!v || v.hidden) return; if (e.key === 'Escape') fechaVisor(); else if (e.key === '+' || e.key === '=') zoomVisor(Visor.z * 1.5); else if (e.key === '-') zoomVisor(Visor.z / 1.5); else return; e.preventDefault(); e.stopImmediatePropagation(); }, true);
+
+/* ---------------- boas-vindas ---------------- */
+// primeira visita: três coisas que valem saber (uma vez só)
+async function boasVindas() {
+  if (localStorage.getItem('cabeceira.ola')) return;
+  localStorage.setItem('cabeceira.ola', '1');
+  if ((await DB.todos('livros')).length) return; // quem já usava não precisa
+  const item = (ic, t, s) => `<div class="ola-item"><svg><use href="#${ic}"/></svg><div><b>${t}</b><span>${s}</span></div></div>`;
+  const v = await dialogo({
+    titulo: 'Bem-vindo à Cabeceira',
+    html: `<p>Um leitor que transforma PDF, EPUB, Kindle (MOBI/AZW3), FB2 e Word em um livro de verdade, com páginas para virar.</p>
+      <div class="ola">${item('i-mais', 'Traga seus livros', 'Toque em “Adicionar livro”, ou pegue um clássico grátis na biblioteca logo abaixo.')}
+      ${item('i-livro', 'Leia do seu jeito', 'Tema, letra, tamanho e cores no botão Aa. Dá até para ter um jeito só para cada livro.')}
+      ${item('i-dic', 'Marque e aprenda', 'Segure uma palavra para destacar, anotar, ver no dicionário ou ouvir em voz alta.')}</div>
+      <p class="ola-pe">Tudo fica só neste aparelho. Sem conta, sem anúncio.</p>`,
+    botoes: [{ t: 'Abrir um livro de exemplo', v: 'ex' }, { t: 'Começar', v: true, pri: true }]
+  });
+  if (v === 'ex') $('#btExemplo')?.click();
+}
+// primeira vez que abre um livro: mostra onde tocar (some com um toque ou sozinho)
+function guiaToque() {
+  if (!L.aberto || $('#guiaToque')) return;
+  const t = conf.toque || 'lados', g = document.createElement('div'); g.id = 'guiaToque'; g.className = 'g-' + t;
+  const z = { lados: ['‹ Volta', 'Menu', 'Avança ›'], umamao: ['', 'Menu', 'Toque em qualquer lugar para avançar'], cimabaixo: ['Volta ↑', 'Menu', 'Avança ↓'] }[t];
+  g.innerHTML = `<i>${z[0]}</i><i>${z[1]}</i><i>${z[2]}</i><p>${matchMedia('(pointer: coarse)').matches ? 'Segure uma palavra para destacar ou ver no dicionário' : 'Setas do teclado viram a página · selecione texto para destacar'}<br><small>Dá para mudar onde tocar em Aa › Toque na tela</small></p>`;
+  $('#leitor').append(g); requestAnimationFrame(() => g.classList.add('on'));
+  const some = () => { g.classList.remove('on'); setTimeout(() => g.remove(), 300); };
+  g.addEventListener('pointerdown', e => { e.stopPropagation(); some(); }); setTimeout(some, 6000);
+}
+window.guiaToque = guiaToque;
+// ao trocar o jeito de tocar, mostra na hora como ficou
+document.addEventListener('click', e => { if (e.target.closest('[data-conf="toque"]') && L.aberto) setTimeout(() => { fechaPaineis(); guiaToque(); }, 250); });
+setTimeout(boasVindas, 900);
+
+/* ---------------- no computador: atalhos, ajuda, setas nas bordas ---------------- */
+const ATALHOS = [
+  ['Ler', [['→  Espaço  PageDown', 'Próxima página'], ['←  Shift+Espaço  PageUp', 'Página anterior'], ['[  ]', 'Capítulo anterior / próximo'], ['Home', 'Começo do capítulo'], ['Roda do mouse', 'Vira a página']]],
+  ['Painéis', [['S', 'Sumário'], ['A', 'Aparência'], ['N', 'Destaques e notas'], ['Ctrl+F  /', 'Buscar no livro'], ['M', 'Marcar a página']]],
+  ['Conforto', [['+  −', 'Letra maior / menor'], ['D', 'Dia / noite'], ['V', 'Ler em voz alta (de novo: pausa)'], ['F', 'Tela cheia'], ['Esc', 'Fecha o que estiver aberto · volta à estante']]],
+  ['Na estante', [['Ctrl+O', 'Adicionar livro'], ['Enter', 'Abrir o livro selecionado'], ['?', 'Esta lista']]],
+];
+function janelaAtalhos() {
+  dialogo({ titulo: 'Atalhos do teclado', html: `<div class="atalhos">${ATALHOS.map(([g, xs]) => `<div><div class="rot">${g}</div>${xs.map(([k, t]) => `<p><span>${k.split('  ').map(x => `<kbd>${esc(x)}</kbd>`).join(' ')}</span>${esc(t)}</p>`).join('')}</div>`).join('')}</div>`, botoes: [{ t: 'Fechar', v: true, pri: true }] });
+}
+window.janelaAtalhos = janelaAtalhos;
+let _temaAntes = null;
+addEventListener('keydown', e => {
+  if (e.target.closest?.('input, textarea, select, [contenteditable]') || ($('#visor') && !$('#visor').hidden)) return;
+  const k = e.key;
+  if (k === '?' && !$('#dlg').open) { e.preventDefault(); return janelaAtalhos(); }
+  if ($('#dlg').open) return;
+  if (!L.aberto) { if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'o') { e.preventDefault(); $('.arq')?.click(); } return; }
+  if (e.ctrlKey || e.metaKey || e.altKey || ($('#rapida') && !$('#rapida').hidden)) return;
+  if (k === '+' || k === '=' || k === '-') {
+    e.preventDefault(); conf.tam = Math.max(12, Math.min(36, conf.tam + (k === '-' ? -1 : 1))); salvaConf(); aplicaAparencia(true); toast(`Letra ${conf.tam}`, 900);
+  } else if ((k === ']' || k === '[') && L.modo === 'livro') {
+    e.preventDefault(); const c = L.cap + (k === ']' ? 1 : -1); if (c >= 0 && c < L.cont.caps.length) vaiPara(c, 0); else toast(k === ']' ? 'Este é o último capítulo' : 'Este é o primeiro capítulo', 1500);
+  } else if (k === 'd') {
+    const escuro = ['noite', 'preto'].includes(conf.tema) || document.body.classList.contains('tema-escuro');
+    if (escuro) { conf.tema = _temaAntes && !['noite', 'preto'].includes(_temaAntes) ? _temaAntes : 'papel'; } else { _temaAntes = conf.tema; conf.tema = 'noite'; }
+    salvaConf(); aplicaAparencia(true); if (!$('#painel').hidden && L.painel === 'aparencia') montaAparencia($('#pCorpo'));
+  } else if (k === 'v') {
+    if (typeof Voz !== 'undefined' && Voz.ativo) $('#vzPlay')?.click(); else iniciaVoz?.();
+  }
+});
+// setas discretas nas bordas da página quando o mouse passa (só com mouse)
+if (matchMedia('(pointer: fine)').matches) {
+  let ultZ = null;
+  $('#mesa')?.addEventListener('mousemove', e => {
+    if (!L.aberto) return;
+    const z = e.target.closest('#fluxo a, #fluxo img, mark.hl') ? 0 : zonaToque(e.clientX / innerWidth, e.clientY / innerHeight);
+    if (z !== ultZ) { ultZ = z; $('#leitor').dataset.zona = z > 0 ? 'prox' : z < 0 ? 'ant' : ''; }
+  });
+  $('#mesa')?.addEventListener('mouseleave', () => { ultZ = null; $('#leitor').dataset.zona = ''; });
+}
+// nome do livro na aba do navegador
+const TITULO_SITE = document.title;
+setInterval(() => { const t = L.aberto && L.livro ? `${L.livro.titulo} · Cabeceira` : TITULO_SITE; if (document.title !== t) document.title = t; }, 1000);
+
 /* ---------------- ligações ---------------- */
 $('#btBackup')?.addEventListener('click', janelaBackup);
 $('#btVocab')?.addEventListener('click', janelaVocab);

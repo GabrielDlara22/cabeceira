@@ -11,7 +11,7 @@ async function abreLivro(id) {
   const [livro, cont, est] = await Promise.all([DB.get('livros', id), DB.get('conteudo', id), DB.get('estado', id)]);
   if (!livro) return;
   if (L.aberto) await fechaLivro(true);
-  Object.assign(L, { id, livro, cont, est, cap: -1, pag: 0, tx: 0, aberto: true, txt: new Map(), hist: [], xray: null });
+  Object.assign(L, { id, livro, cont, est, cap: -1, pag: 0, tx: 0, aberto: true, txt: new Map(), hist: [], xray: null, autoVirar: 0 });
   est.destaques ||= []; est.favoritos ||= [];
   for (const u of L.urls.values()) URL.revokeObjectURL(u); L.urls.clear();
   L.base = []; let s = 0; for (const c of cont.caps) { L.base.push(s); s += c.chars; } L.total = Math.max(1, s);
@@ -24,6 +24,7 @@ async function abreLivro(id) {
   if (history.state?.leitor !== id) history.pushState({ leitor: id }, '', '#ler');
   L.modo = livro.temTexto ? (est.modo === 'orig' && livro.tipo === 'pdf' ? 'orig' : 'livro') : 'orig';
   $('#livro').classList.toggle('modo-orig', L.modo === 'orig');
+  entraAjustesDoLivro(livro);
   aplicaAparencia(false);
   if (L.modo === 'orig') await abreOrig(est.pagOrig || 0);
   else await vaiPara(Math.min(est.cap || 0, cont.caps.length - 1), est.off || 0);
@@ -32,13 +33,13 @@ async function abreLivro(id) {
   est.ultimo = Date.now(); salvaPos();
   L.tVirada = Date.now(); L.ultAtiv = Date.now();
   pedeTelaAcesa();
-  if (!localStorage.getItem('cabeceira.dica')) { localStorage.setItem('cabeceira.dica', 1); setTimeout(() => toast('Toque nas laterais para virar a página e no meio para ver o menu', 4200), 600); }
+  if (!localStorage.getItem('cabeceira.dica')) { localStorage.setItem('cabeceira.dica', 1); setTimeout(() => window.guiaToque?.(), 500); }
 }
 async function fechaLivro(trocando = false) {
   if (!L.aberto) return;
   pararVoz?.(); fechaRapida?.(); fechaPaineis(); escondeSel(); $('#ondeParei').hidden = true;
   await salvaPos(true);
-  L.aberto = false; soltaTela();
+  L.aberto = false; soltaTela(); saiAjustesDoLivro();
   $('#leitor').hidden = true; document.body.classList.remove('ui');
   if (!trocando) { $('#estante').hidden = false; localStorage.removeItem('cabeceira.aberto'); if (history.state?.leitor) history.back(); aplicaTema(); mostraEstante(); }
   if (O.doc) { O.doc.destroy(); O.doc = null; O.id = null; } for (const u of O.cache.values()) URL.revokeObjectURL(u); O.cache.clear(); O.rec.clear();
@@ -182,7 +183,7 @@ async function vira(d) {
 }
 function registraLeitura() {
   const agora = Date.now(), dt = (agora - L.tVirada) / 1000; L.tVirada = agora;
-  if (dt > 4 && dt < 360) { const v = L.cpp * L.n / (dt / 60); if (v > 250 && v < 6000) { L.est.vel = L.est.vel ? L.est.vel * .85 + v * .15 : v; localStorage.setItem('cabeceira.vel', Math.round(L.est.vel)); } }
+  if (!L.viraSozinho && dt > 4 && dt < 360) { const v = L.cpp * L.n / (dt / 60); if (v > 250 && v < 6000) { L.est.vel = L.est.vel ? L.est.vel * .85 + v * .15 : v; localStorage.setItem('cabeceira.vel', Math.round(L.est.vel)); } }
   Tempo.pagina(L.n);
 }
 async function anima(d, troca) {
@@ -542,13 +543,21 @@ $('#mesa').addEventListener('pointerup', e => {
   if (Math.abs(dx) > 8 || Math.abs(dy) > 8 || dt > 600) return;
   const mk = e.target.closest('mark.hl'); if (mk && L.modo === 'livro') { const d = L.est.destaques.find(x => x.id === mk.dataset.d); if (d) { L_dest = d; L_sel = null; mostraMenuSel(mk.getBoundingClientRect(), d); return; } }
   const a = e.target.closest('a[data-alvo], a[data-ext]'); if (a) { seguirLink(a); return; }
+  const im = e.target.closest('#fluxo img'); if (im && L.modo === 'livro' && $('#menuSel').hidden && $('#pop').hidden && $('#painel').hidden && window.abreVisor) { abreVisor(im.src, im.alt); return; }
   if ($('#menuSel').hidden && $('#pop').hidden && $('#painel').hidden && window.tocaDificil?.(e)) return;
   if (!$('#menuSel').hidden || !$('#pop').hidden) { escondeSel(); $('#pop').hidden = true; return; }
   if (!$('#painel').hidden) { fechaPaineis(); return; }
-  const x = e.clientX / innerWidth, acao = () => { _cliqueT = null; if (getSelection().toString().trim()) return; if (x < .28) vira(-1); else if (x > .72) vira(1); else alternaUI(); };
+  const x = e.clientX / innerWidth, y = e.clientY / innerHeight, acao = () => { _cliqueT = null; if (getSelection().toString().trim()) return; const z = zonaToque(x, y); if (z) vira(z); else alternaUI(); };
   // com mouse, espera um instante: se vier um segundo clique é seleção de palavra, não virada
   if (s.tipo === 'mouse' && e.target.closest('#fluxo')) _cliqueT = setTimeout(acao, 230); else acao();
 });
+// o que cada parte da tela faz: "lados" (esquerda volta, direita avança), "umamao" (qualquer toque avança) ou "cimabaixo"
+function zonaToque(x, y) {
+  const meio = x >= .28 && x <= .72;
+  if (conf.toque === 'umamao') return meio && y > .3 && y < .7 ? 0 : 1;
+  if (conf.toque === 'cimabaixo') return meio && y > .36 && y < .64 ? 0 : y < .5 ? -1 : 1;
+  return x < .28 ? -1 : x > .72 ? 1 : 0;
+}
 $('#mesa').addEventListener('dblclick', e => { if (e.target.closest('#fluxo')) return; });
 let _rodaT = 0;
 $('#mesa').addEventListener('wheel', e => { if (!L.aberto || Date.now() - _rodaT < 420 || Math.abs(e.deltaY) + Math.abs(e.deltaX) < 25) return; _rodaT = Date.now(); vira((Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) > 0 ? 1 : -1); }, { passive: true });
@@ -591,7 +600,7 @@ $('#mesa').addEventListener('touchcancel', fimGesto);
 
 function alternaUI(on) { document.body.classList.toggle('ui', on ?? !document.body.classList.contains('ui')); if (!document.body.classList.contains('ui')) $('#trilhoDica').classList.remove('on'); }
 addEventListener('keydown', e => {
-  if (!L.aberto || e.target.closest('input, textarea, select, dialog')) return;
+  if (!L.aberto || e.target.closest?.('input, textarea, select, dialog')) return;
   if ($('#rapida') && !$('#rapida').hidden) return teclaRapida(e);
   const k = e.key; L.ultAtiv = Date.now();
   if (['ArrowRight', 'PageDown', ' '].includes(k) && !e.shiftKey || k === 'ArrowDown') { e.preventDefault(); vira(1); }

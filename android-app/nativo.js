@@ -15,7 +15,8 @@
   App.addListener('backButton', () => {
     const q = s => document.querySelector(s), visivel = s => { const e = q(s); return e && !e.hidden; };
     const dlg = q('dialog[open]');
-    if (dlg) { const b = dlg.querySelector('button:not(.pri)') || dlg.querySelector('button'); if (b) b.click(); else dlg.close(); return; }
+    if (dlg) { dlg.close(); return; } // fechar = "cancelar" (não clica em nenhum botão, que poderia baixar ou apagar algo)
+    if (visivel('#visor')) return fechaVisor();
     if (typeof L !== 'undefined' && L.aberto) {
       if (visivel('#rapida')) return fechaRapida();
       if (visivel('#menuSel') || visivel('#pop')) { escondeSel(); q('#pop').hidden = true; return; }
@@ -121,6 +122,31 @@
   new MutationObserver(() => pintaBarras()).observe(document.head, { subtree: true, attributes: true, attributeFilter: ['content'] });
   addEventListener('resize', () => setTimeout(() => pintaBarras(true), 300)); // ao girar a tela o Android repinta as barras
 
+  // lembrete diário: agenda os avisos dos próximos 7 dias (pula hoje se a meta já foi cumprida).
+  // Reagenda sempre que o app vai para o fundo, com o livro e o tempo que falta atualizados.
+  const LN = C.registerPlugin('LocalNotifications'), IDS = [7001, 7002, 7003, 7004, 7005, 7006, 7007];
+  window.Lembrete = {
+    async agenda(pedir) {
+      try {
+        await LN.cancel({ notifications: IDS.map(id => ({ id })) }).catch(() => { });
+        const h = +conf.lembrete || 0; if (!h) return;
+        if (pedir) { const p = await LN.requestPermissions(); if (p.display !== 'granted') { toast('Sem permissão de notificação: ligue em Configurações › Apps › Cabeceira'); return; } }
+        const livros = await DB.todos('livros'), estados = await DB.todos('estado');
+        const ult = estados.filter(e => e.ultimo && e.pct < .99).sort((a, b) => b.ultimo - a.ultimo)[0], livro = ult && livros.find(l => l.id === ult.id);
+        const minHoje = Math.round(((await DB.get('dias', hoje()).catch(() => null))?.seg || 0) / 60), meta = conf.meta || 20;
+        const corpo = livro ? `Que tal ${meta} minutos de "${livro.titulo}"? Você está em ${Math.round(ult.pct * 100)}%.` : `Que tal ${meta} minutos de leitura hoje?`;
+        const avisos = [];
+        for (let k = 0; k < 7; k++) {
+          const d = new Date(); d.setDate(d.getDate() + k); d.setHours(h, 0, 0, 0);
+          if (d <= new Date() || (k === 0 && minHoje >= meta)) continue;
+          avisos.push({ id: IDS[k], title: 'Hora de ler 📖', body: corpo, schedule: { at: d, allowWhileIdle: true }, smallIcon: 'ic_lembrete', iconColor: '#b5542c' });
+        }
+        if (avisos.length) await LN.schedule({ notifications: avisos });
+      } catch (e) { console.warn('lembrete', e); }
+    }
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && conf.lembrete) Lembrete.agenda(false); });
+
   // "Abrir com Cabeceira" (PDF/EPUB tocado no gerenciador de arquivos, WhatsApp, Drive…)
   let pronto = false; const fila = [];
   const abreDoSistema = async a => {
@@ -129,7 +155,11 @@
     try {
       const r = await fetch(C.convertFileSrc(a.caminho)); if (!r.ok) throw new Error('não consegui ler o arquivo');
       const b = await r.blob();
-      await importa([new File([b], a.nome || 'livro', { type: a.mime || b.type })]);
+      // nome sem extensão (WhatsApp, Drive…): deduz pelo tipo do arquivo
+      let nome = a.nome || 'livro';
+      const ext = { 'application/pdf': 'pdf', 'application/epub+zip': 'epub', 'text/plain': 'txt', 'application/vnd.comicbook+zip': 'cbz', 'application/x-cbz': 'cbz', 'application/x-mobipocket-ebook': 'mobi', 'application/vnd.amazon.ebook': 'azw3', 'application/x-fictionbook+xml': 'fb2', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx' }[a.mime || b.type];
+      if (ext && !/\.(pdf|epub|txt|cbz|mobi|azw3?|prc|fb2|docx)$/i.test(nome)) nome += '.' + ext;
+      await importa([new File([b], nome, { type: a.mime || b.type })]);
     } catch (e) { toast('Não consegui abrir: ' + (e?.message || e)); }
   };
   N.addListener('arquivo', abreDoSistema);

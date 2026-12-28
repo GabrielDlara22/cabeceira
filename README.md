@@ -1,6 +1,6 @@
 # 📖 Cabeceira
 
-**Leia PDF e EPUB como se fosse um livro de verdade.** Direto no navegador, sem instalar nada, sem conta, e seus livros não saem do seu aparelho.
+**Leia PDF, EPUB, Kindle e Word como se fosse um livro de verdade.** Direto no navegador, sem instalar nada, sem conta, e seus livros não saem do seu aparelho.
 
 👉 **[Abrir a Cabeceira](https://gabrieldlara22.github.io/cabeceira/)**
 
@@ -34,12 +34,16 @@ A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta pa
 - **Acha os capítulos sozinha**: pelo sumário do PDF; se não tiver, lendo o **sumário impresso** nas primeiras páginas; ou pelos títulos repetidos ("Capítulo 3", "Parte 2"…).
 - **PDF escaneado também vira livro**: quando as páginas são só fotos, a Cabeceira lê o texto delas no próprio aparelho ([Tesseract](https://github.com/naptha/tesseract.js), OCR) e monta o livro, com busca, voz e dicionário.
 - Quer ver o original? Um toque e você vê as **páginas originais** (com as margens brancas cortadas), na mesma página em que estava.
-- Também abre **EPUB**, **TXT** e quadrinhos **CBZ**. No EPUB, quando o livro inteiro vem num arquivo só (comum no Gutenberg), ele é dividido nos capítulos de verdade; capítulos enormes viram partes menores, para abrir rápido no celular.
+- Também abre **EPUB**, livros do Kindle (**MOBI** e **AZW3**, sem DRM), **FB2**, documentos do Word (**DOCX**), **TXT** e quadrinhos **CBZ**. MOBI, AZW3, FB2 e DOCX são convertidos dentro do aparelho, com capa, sumário e imagens. No EPUB, quando o livro inteiro vem num arquivo só (comum no Gutenberg), ele é dividido nos capítulos de verdade; capítulos enormes viram partes menores, para abrir rápido no celular.
 
 ### Do seu jeito
-- 6 temas: Papel, Sépia, Cinza, Noite, Preto e **E-ink**.
+- 6 temas: Papel, Sépia, Cinza, Noite, Preto e **E-ink**, e um sétimo **do seu jeito**: escolha a cor do fundo, da letra e do destaque, ou parta de uma das 10 paletas prontas. A Cabeceira avisa se o contraste ficar fraco.
+- **Textura de papel**: um grão bem leve na página, como papel de verdade.
+- **Só neste livro**: cada livro pode ter o seu tema, letra e tamanho; os outros continuam como estavam.
 - 7 letras, incluindo **Atkinson Hyperlegible** (baixa visão) e **OpenDyslexic** (dislexia).
 - Tamanho, espaço entre linhas, margens, peso da letra, alinhamento, brilho e **luz quente** para ler à noite.
+- **Onde tocar**: lados (esquerda volta, direita avança), **uma mão** (qualquer toque avança) ou cima e baixo.
+- **Virar a página sozinho**: a cada 20 s, 40 s, 1 min ou **no seu ritmo** de leitura; pausa quando você abre um menu.
 - **Gestos no celular**: pince com dois dedos para mudar o tamanho da letra; deslize para cima ou para baixo no lado esquerdo da tela para o brilho.
 
 ![Tema noite com destaque](docs/noite.jpg)
@@ -49,6 +53,8 @@ A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta pa
 - **Palavras difíceis**: as palavras pouco comuns ganham um sublinhado pontilhado; um toque mostra o significado, sem precisar selecionar.
 - **Meu vocabulário**: toda palavra que você consulta fica guardada com a frase do livro. Revise em cartões (repetição espaçada) e baixe a lista para o Anki ou uma planilha.
 - **Destaques** em 4 cores, sublinhado e **notas**; exporte tudo em Markdown.
+- **Todos os destaques num lugar só**: busque e filtre por cor os trechos de todos os livros, e toque num deles para abrir o livro bem ali. Na estante, um destaque antigo aparece por dia para você **relembrar**.
+- **Amplie as imagens**: toque numa figura ou mapa para ver em tela cheia, com pinça, roda do mouse e toque duplo.
 - **Busca** no livro inteiro (sem se preocupar com acentos).
 - **Personagens e termos (X-Ray)**: os nomes que mais aparecem e onde aparecem.
 - **Ouça o livro**: leitura em voz alta que grifa a frase e vira as páginas sozinha, com **timer para dormir**.
@@ -65,6 +71,7 @@ A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta pa
 - Meta diária, dias seguidos lendo (e o seu recorde), minutos por dia e palavras por minuto.
 - **Meta de livros no ano**, com as capas dos livros que você terminou e um aviso de quanto falta.
 - **Mapa de calor** dos últimos 6 meses e o ranking de onde foi o seu tempo de leitura.
+- **Lembrete diário** (no app Android): um aviso na hora que você escolher, só nos dias em que a meta ainda não foi cumprida.
 
 ### Funciona como app
 - Instale na tela inicial (PWA) e abra PDFs e EPUBs direto pelo sistema.
@@ -76,11 +83,12 @@ A maioria dos leitores de PDF só *mostra* o arquivo: você dá zoom, arrasta pa
 O app tem tudo o que o site tem, e mais:
 
 - **Funciona sem internet desde a primeira vez**: as bibliotecas e as letras vão dentro do app.
-- **"Abrir com Cabeceira"**: toque num PDF ou EPUB no gerenciador de arquivos, no WhatsApp, no Drive ou no e-mail, e ele abre direto no app. Também dá para *compartilhar* um livro com a Cabeceira.
+- **"Abrir com Cabeceira"**: toque num PDF, EPUB, MOBI, FB2 ou DOCX no gerenciador de arquivos, no WhatsApp, no Drive ou no e-mail, e ele abre direto no app. Também dá para *compartilhar* um livro com a Cabeceira.
 - **Voz do próprio Android** para ouvir o livro.
 - **Ouça com a tela apagada**: a leitura continua com o celular bloqueado, com player na notificação e na tela de bloqueio (pausar, frase anterior, próxima, parar), e funciona com os botões do fone Bluetooth.
 - **Vire a página com os botões de volume** (volume − avança, volume + volta). Enquanto a voz está lendo, os botões voltam a controlar o som.
 - **Botão voltar** do Android fecha o painel aberto, depois o livro.
+- **Lembrete para ler** todo dia, na hora que você escolher.
 - Barras do sistema na cor do tema de leitura, tela cheia de verdade e tela que não apaga enquanto você lê.
 - Destaques e citações salvos em `Downloads/Cabeceira`.
 
@@ -96,7 +104,11 @@ O APK é compilado pelo próprio GitHub a partir deste código ([veja o processo
 | Tecla | Faz |
 |---|---|
 | `→` `Espaço` `PageDown` | próxima página |
-| `←` `PageUp` | página anterior |
+| `←` `Shift+Espaço` `PageUp` | página anterior |
+| `[` `]` | capítulo anterior / próximo |
+| `+` `−` | letra maior / menor |
+| `D` | dia / noite |
+| `V` | ler em voz alta (de novo: pausa) |
 | `Ctrl+F` ou `/` | buscar |
 | `S` | sumário |
 | `A` | aparência |
@@ -104,6 +116,10 @@ O APK é compilado pelo próprio GitHub a partir deste código ([veja o processo
 | `M` | marcar página |
 | `F` | tela cheia |
 | `Esc` | fechar painel / voltar |
+| `Ctrl+O` | adicionar livro (na estante) |
+| `?` | lista de atalhos |
+
+No computador, setas discretas aparecem nas bordas da página quando o mouse passa por elas, e a aba do navegador mostra o nome do livro.
 
 ## Privacidade
 
@@ -113,6 +129,8 @@ Nada é enviado para servidor nenhum. Os livros, destaques e o progresso ficam g
 
 - [PDF.js](https://mozilla.github.io/pdf.js/) (Mozilla): lê e desenha os PDFs
 - [fflate](https://github.com/101arrowz/fflate): abre EPUB e CBZ
+- [foliate-js](https://github.com/johnfactotum/foliate-js) (MIT): lê MOBI, AZW3 e FB2
+- [mammoth.js](https://github.com/mwilliamson/mammoth.js) (BSD-2): lê documentos do Word (DOCX)
 - [Piper](https://github.com/rhasspy/piper) e as [vozes Piper](https://huggingface.co/rhasspy/piper-voices) (MIT), [ONNX Runtime Web](https://onnxruntime.ai/) (MIT) e [piper-phonemize](https://github.com/rhasspy/piper-phonemize) em WebAssembly ([build da Diffusion Studio](https://github.com/diffusion-studio/vits-web), com espeak-ng, GPL-3): a voz natural, baixada só quando você escolhe
 - [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache-2.0): lê PDFs escaneados
 - [lamejs](https://github.com/zhuker/lamejs) (LGPL-3.0): grava o MP3 do audiolivro

@@ -10,18 +10,20 @@ const app = join(aqui, '..'), site = join(app, '..'), www = join(app, 'www'), nm
 rmSync(www, { recursive: true, force: true });
 mkdirSync(join(www, 'vendor', 'fonts'), { recursive: true });
 
-for (const f of ['index.html', 'estilo.css', 'app.js', 'revisor.js', 'leitor.js', 'extras.js', 'mais.js', 'voz-natural.js', 'icone.svg', 'icone-192.png', 'icone-512.png'])
+for (const f of ['index.html', 'estilo.css', 'app.js', 'revisor.js', 'leitor.js', 'extras.js', 'mais.js', 'formatos.js', 'voz-natural.js', 'icone.svg', 'icone-192.png', 'icone-512.png'])
   cpSync(join(site, f), join(www, f));
 cpSync(join(site, 'exemplo'), join(www, 'exemplo'), { recursive: true });
 // biblioteca grátis: só o catálogo vai no APK; os livros são baixados do GitHub Pages quando escolhidos
 mkdirSync(join(www, 'acervo'), { recursive: true });
 cpSync(join(site, 'acervo/catalogo.json'), join(www, 'acervo/catalogo.json'));
 cpSync(join(app, 'nativo.js'), join(www, 'nativo.js'));
+cpSync(join(site, 'vendor'), join(www, 'vendor'), { recursive: true }); // leitores de MOBI/AZW3/FB2 (foliate-js)
 
 // bibliotecas
 cpSync(join(nm, 'pdfjs-dist/build/pdf.min.js'), join(www, 'vendor/pdf.min.js'));
 cpSync(join(nm, 'pdfjs-dist/build/pdf.worker.min.js'), join(www, 'vendor/pdf.worker.min.js'));
 cpSync(join(nm, 'fflate/umd/index.js'), join(www, 'vendor/fflate.js'));
+cpSync(join(nm, 'mammoth/mammoth.browser.min.js'), join(www, 'vendor/mammoth.js'));
 // núcleo do Capacitor (registerPlugin): sem ele o nativo.js não fala com os plugins do Android
 cpSync(join(nm, '@capacitor/core/dist/capacitor.js'), join(www, 'vendor/capacitor.js'));
 
@@ -54,5 +56,8 @@ js = js.replace(/pdf: 'https:[^']+'/, "pdf: 'vendor/pdf.min.js'")
   .replace(/fflate: 'https:[^']+'/, "fflate: 'vendor/fflate.js'");
 if (/cdn\.jsdelivr|cdnjs/.test(js)) throw new Error('Sobrou CDN no app.js');
 writeFileSync(join(www, 'app.js'), js);
+let fmt = readFileSync(join(site, 'formatos.js'), 'utf8').replace(/LIB\.mammoth = 'https:[^']+'/, "LIB.mammoth = 'vendor/mammoth.js'");
+if (/cdn\.jsdelivr|cdnjs/.test(fmt)) throw new Error('Sobrou CDN no formatos.js');
+writeFileSync(join(www, 'formatos.js'), fmt);
 
 console.log('www/ pronta:', pacotes.size, 'pacotes de letra');

@@ -81,12 +81,23 @@ function trechoBusca(t, k, n) { const a = Math.max(0, k - 60), b = Math.min(t.le
 
 /* ---- aparência ---- */
 const TEMAS = [['papel', 'Papel', '#fcf9f2', '#26231e'], ['sepia', 'Sépia', '#f4e8cf', '#43331f'], ['cinza', 'Cinza', '#e9e8e4', '#2a2a28'], ['noite', 'Noite', '#22201d', '#d9d0c1'], ['preto', 'Preto', '#000', '#c4c0b8'], ['eink', 'E-ink', '#fff', '#000']];
+// paletas prontas para o tema "do seu jeito": [nome, fundo, letra, destaque]
+const PALETAS = [['Areia', '#f3ead8', '#3b3024', '#b0562c'], ['Menta', '#e5f0e8', '#1f3328', '#2f7d57'], ['Lavanda', '#eeeaf6', '#2c2740', '#6b52b8'], ['Rosa antigo', '#f6e9e6', '#3d2a2a', '#b24a5c'], ['Céu', '#e6eef6', '#1d2c3d', '#2f6db3'], ['Café', '#2b221c', '#e6d5c0', '#d89a5b'], ['Oceano', '#14202b', '#cfdbe6', '#58a6d6'], ['Floresta', '#17211b', '#d3e0d6', '#7cbf8e'], ['Ameixa', '#221a26', '#e2d6e6', '#c48ad6'], ['Alto contraste', '#ffffff', '#000000', '#0050c8']];
+const coresDoMeuTemaBase = () => { const m = coresDoMeuTema(); return { papel: m['--papel'], tinta: m['--tinta'], acento: m['--acento'] }; };
+function contraste(a, b) { const L_ = h => { const c = hexRgb(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }; const x = L_(a), y = L_(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
 function montaAparencia(c) {
   const seg = (k, ops) => `<div class="segm">${ops.map(([v, t]) => `<button data-conf="${k}" data-val="${v}" class="${String(conf[k]) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   const chave = (k, t, d = '') => `<label class="chave"><span>${t}${d ? `<small>${d}</small>` : ''}</span><input type="checkbox" data-conf="${k}" ${conf[k] ? 'checked' : ''}></label>`;
   const orig = L.modo === 'orig';
   c.innerHTML = `
-  <div class="grupo"><label>Tema</label><div class="temas">${TEMAS.map(([k, n, bg, fg]) => `<button data-conf="tema" data-val="${k}" class="${conf.tema === k ? 'on' : ''}" style="background:${bg};color:${fg}"><b>Aa</b>${n}</button>`).join('')}</div></div>
+  ${L.aberto ? `<label class="chave so-livro ${L.livro.aparencia ? 'on' : ''}"><span>Só neste livro<small>${L.livro.aparencia ? 'Ligado: o que mudar aqui vale só para este livro' : 'Ligue para este livro ter tema, letra e tamanho próprios'}</small></span><input type="checkbox" data-porlivro ${L.livro.aparencia ? 'checked' : ''}></label>` : ''}
+  <div class="grupo"><label>Tema</label><div class="temas">${TEMAS.map(([k, n, bg, fg]) => `<button data-conf="tema" data-val="${k}" class="${conf.tema === k ? 'on' : ''}" style="background:${bg};color:${fg}"><b>Aa</b>${n}</button>`).join('')}${(() => { const m = coresDoMeuTema(); return `<button data-conf="tema" data-val="meu" class="tema-meu ${conf.tema === 'meu' ? 'on' : ''}" style="background:${m['--papel']};color:${m['--tinta']}"><b>Aa</b>Do seu jeito<i style="background:${m['--acento']}"></i></button>`; })()}</div>
+  ${conf.tema === 'meu' ? `<div class="meu-tema">
+    <div class="meu-cores">${[['papel', 'Fundo'], ['tinta', 'Letra'], ['acento', 'Destaque']].map(([k, n]) => `<label><input type="color" data-meu="${k}" value="${coresDoMeuTema()['--' + k]}"><span>${n}</span></label>`).join('')}</div>
+    <div class="paletas">${PALETAS.map(([n, p, t, a], i) => `<button data-paleta="${i}" title="${n}" style="background:${p};color:${t}"><b>Aa</b><i style="background:${a}"></i><small>${n}</small></button>`).join('')}</div>
+    ${(() => { const m = coresDoMeuTema(), c = contraste(m['--papel'], m['--tinta']); return c < 4.5 ? `<p class="aviso-contraste">⚠ Pouco contraste entre o fundo e a letra (${c.toFixed(1)}:1). Pode cansar a vista.</p>` : ''; })()}
+  </div>` : ''}
+  ${conf.tema !== 'eink' ? `<div style="margin-top:12px">${chave('textura', 'Textura de papel', 'Um grão bem leve, como página de verdade')}</div>` : ''}</div>
   <div class="grupo"><label>Brilho</label><div class="passo"><span>☀</span><input type="range" min="0" max="1" step=".05" data-conf="escuro" value="${conf.escuro}" style="direction:rtl"><span style="font-size:20px">☀</span></div></div>
   <div class="grupo"><label>Luz quente (cansa menos à noite)</label><div class="passo"><span>❄</span><input type="range" min="0" max="1" step=".05" data-conf="quente" value="${conf.quente}"><span>🔥</span></div></div>
   ${orig ? `${chave('recorte', 'Cortar as margens brancas', 'A página fica maior na tela')}${chave('somPag', 'Som de página', 'Um "fruu" de papel ao virar')}
@@ -110,16 +121,23 @@ function montaAparencia(c) {
     ${matchMedia('(pointer: coarse)').matches ? chave('gestos', 'Gestos de toque', 'Pince para mudar a letra; deslize para cima/baixo no lado esquerdo para o brilho') : ''}
     ${document.documentElement.classList.contains('app-android') ? chave('volume', 'Virar com os botões de volume', 'Volume − avança, volume + volta') : ''}
   </div>`}
+  <div class="grupo"><label>Toque na tela</label>${seg('toque', [['lados', 'Lados'], ['umamao', 'Uma mão'], ['cimabaixo', 'Cima e baixo']])}
+    <div class="toque-mapa t-${conf.toque || 'lados'}" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="res" style="margin-top:6px">${{ lados: 'Esquerda volta, direita avança, o meio abre o menu.', umamao: 'Qualquer toque avança (bom para ler com uma mão). Para voltar, deslize para a direita.', cimabaixo: 'Metade de cima volta, metade de baixo avança. O centro abre o menu.' }[conf.toque || 'lados']}</div></div>
   <div class="grupo" style="text-align:center"><button class="link" data-reset>Voltar ao padrão</button></div>`;
   $$('[data-conf=alinha]', c).forEach(i => i.checked = conf.alinha === 'justify');
   c.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.reset != null) { const t = conf.tema; Object.assign(conf, PADRAO, { tema: t, ordem: conf.ordem, meta: conf.meta, metaAno: conf.metaAno, voz: conf.voz, vozVel: conf.vozVel }); return muda(); }
+    if (b.dataset.reset != null) { const t = conf.tema; Object.assign(conf, PADRAO, { tema: t, ordem: conf.ordem, meta: conf.meta, metaAno: conf.metaAno, voz: conf.voz, vozVel: conf.vozVel, temaMeu: conf.temaMeu, lembrete: conf.lembrete, dificeis: conf.dificeis }); return muda(); }
+    if (b.dataset.paleta != null) { const [, papel, tinta, acento] = PALETAS[+b.dataset.paleta]; conf.temaMeu = { papel, tinta, acento }; return muda(); }
     if (b.dataset.passo) { conf.tam = Math.max(12, Math.min(36, conf.tam + +b.dataset.passo)); return muda(); }
     if (b.dataset.conf) { const v = b.dataset.val; conf[b.dataset.conf] = isNaN(+v) || v === '' ? v : +v; muda(); }
   };
-  c.oninput = e => { const i = e.target; if (!i.dataset.conf || i.type === 'checkbox') return; conf[i.dataset.conf] = +i.value; if (i.dataset.conf === 'tam') i.nextElementSibling.textContent = i.value; if (['escuro', 'quente'].includes(i.dataset.conf)) { salvaConf(); aplicaLuz(); } else { clearTimeout(c._t); c._t = setTimeout(() => { salvaConf(); aplicaAparencia(true); }, 120); } };
-  c.onchange = e => { const i = e.target; if (i.type !== 'checkbox') return; const k = i.dataset.conf; conf[k] = k === 'alinha' ? (i.checked ? 'justify' : 'left') : i.checked; muda(false); };
+  c.oninput = e => { const i = e.target;
+    if (i.dataset.meu) { conf.temaMeu = { ...coresDoMeuTemaBase(), [i.dataset.meu]: i.value }; salvaConf(); aplicaTema(); clearTimeout(c._tm); c._tm = setTimeout(() => { const s = c.scrollTop; montaAparencia(c); c.scrollTop = s; }, 400); return; }
+    if (!i.dataset.conf || i.type === 'checkbox') return; conf[i.dataset.conf] = +i.value; if (i.dataset.conf === 'tam') i.nextElementSibling.textContent = i.value; if (['escuro', 'quente'].includes(i.dataset.conf)) { salvaConf(); aplicaLuz(); } else { clearTimeout(c._t); c._t = setTimeout(() => { salvaConf(); aplicaAparencia(true); }, 120); } };
+  c.onchange = e => { const i = e.target; if (i.type !== 'checkbox') return;
+    if (i.dataset.porlivro != null) { alternaAjustesDoLivro(i.checked).then(() => { const s = c.scrollTop; montaAparencia(c); c.scrollTop = s; }); return; } const k = i.dataset.conf; conf[k] = k === 'alinha' ? (i.checked ? 'justify' : 'left') : i.checked; muda(false); };
   function muda(redesenha = true) { salvaConf(); if (conf.recorte !== O._rec) { O._rec = conf.recorte; if (L.modo === 'orig' && O.doc) { O.cache.forEach(u => URL.revokeObjectURL(u)); O.cache.clear(); abreOrig(O.pag); } } aplicaAparencia(true); if (redesenha) { const s = c.scrollTop; montaAparencia(c); c.scrollTop = s; } }
 }
 function aplicaLuz() { const st = $('#leitor').style; st.setProperty('--quente', (conf.quente * .45).toFixed(3)); st.setProperty('--escuro', (conf.escuro * .7).toFixed(3)); }
@@ -129,7 +147,7 @@ function montaNotas(c, aba = 'dest') {
   const D = [...L.est.destaques].sort((a, b) => a.cap - b.cap || a.a - b.a), F = [...L.est.favoritos].sort((a, b) => (a.orig ? a.p : a.cap * 1e9 + a.off) - (b.orig ? b.p : b.cap * 1e9 + b.off));
   const capT = i => esc(L.cont.caps[i]?.t || '');
   c.innerHTML = `<div class="abas-p"><button data-aba="dest" class="${aba === 'dest' ? 'on' : ''}">Destaques (${D.length})</button><button data-aba="fav" class="${aba === 'fav' ? 'on' : ''}">Marcadores (${F.length})</button></div>
-  ${aba === 'dest' ? (D.length ? `<div style="display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap"><button class="btn" data-exp="md"><svg><use href="#i-baixar"/></svg>Baixar (.md)</button><button class="btn" data-exp="copia"><svg><use href="#i-copiar"/></svg>Copiar tudo</button></div>${D.map(d => `<div class="dest ${d.cor}" data-d="${d.id}"><q>${esc(d.txt)}</q>${d.nota ? `<div class="dn">✎ ${esc(d.nota)}</div>` : ''}<small>${capT(d.cap)} · ${quando(d.quando)}</small></div>`).join('')}` : `<div class="vazio-p">Selecione um trecho do livro (arraste com o mouse ou segure o dedo numa palavra) e escolha uma cor. Seus destaques e notas aparecem aqui.</div>`)
+  ${aba === 'dest' ? (D.length ? `<div style="display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap"><button class="btn" data-exp="md"><svg><use href="#i-baixar"/></svg>Baixar (.md)</button><button class="btn" data-exp="copia"><svg><use href="#i-copiar"/></svg>Copiar tudo</button><button class="btn" data-todosdest><svg><use href="#i-caneta"/></svg>De todos os livros</button></div>${D.map(d => `<div class="dest ${d.cor}" data-d="${d.id}"><q>${esc(d.txt)}</q>${d.nota ? `<div class="dn">✎ ${esc(d.nota)}</div>` : ''}<small>${capT(d.cap)} · ${quando(d.quando)}</small></div>`).join('')}` : `<div class="vazio-p">Selecione um trecho do livro (arraste com o mouse ou segure o dedo numa palavra) e escolha uma cor. Seus destaques e notas aparecem aqui.</div>`)
     : (F.length ? `<ul class="lista">${F.map((f, i) => `<li><button data-f="${i}"><span>🔖 ${esc(f.txt || '')}…<br><small style="color:var(--tinta2)">${f.orig ? '' : capT(f.cap) + ' · '}${quando(f.quando)}</small></span></button></li>`).join('')}</ul>` : `<div class="vazio-p">Nenhuma página marcada. Toque no marcador 🔖 no alto (ou aperte M) para marcar a página em que está.</div>`)}`;
   c.onclick = async e => {
     const ab = e.target.closest('[data-aba]'); if (ab) return montaNotas(c, ab.dataset.aba);
@@ -161,18 +179,22 @@ function montaMais(c) {
     <button data-m="vocab"><svg><use href="#i-dic"/></svg>Meu vocabulário<small>As palavras que você consultou, para revisar</small></button>
     <button data-m="estat"><svg><use href="#i-grafico"/></svg>Meu hábito de leitura<small>Tempo, sequência e meta do dia</small></button>
     <button data-m="cheia"><svg><use href="#i-cheia"/></svg>Tela cheia<small>Só o livro (tecla F)</small></button>
+    ${matchMedia('(pointer: fine)').matches ? `<button data-m="atalhos"><svg><use href="#i-raio"/></svg>Atalhos do teclado<small>Tudo sem tirar a mão do teclado (tecla ?)</small></button>` : ''}
     <button data-m="info"><svg><use href="#i-livro"/></svg>Sobre este livro<small>${esc(L.livro.tipo.toUpperCase())}${L.livro.paginas ? ` · ${L.livro.paginas} págs.` : ''}</small></button>
   </div>
   <div class="grupo"><label>Sons ambiente</label><div class="sons">${SONS.map(([k, e, n]) => `<button data-som="${k}" class="${Som.ativo === k ? 'on' : ''}"><span>${e}</span>${n}</button>`).join('')}</div>
     <div class="passo" style="margin-top:10px"><span style="font-size:13px;color:var(--tinta2)">Volume</span><input type="range" min="0" max="1" step=".05" value="${Som.vol}" id="somVol"></div></div>
   <div class="grupo"><label>Temporizador para dormir</label><div class="segm">${[[0, 'Desligado'], [15, '15 min'], [30, '30 min'], [60, '1 hora'], ['cap', 'Fim do capítulo']].map(([v, t]) => `<button data-sono="${v}" class="${String(Sono.modo) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div><div class="res" style="margin-top:6px">Para a voz e os sons quando acabar o tempo${Sono.fim ? ` · termina às ${new Date(Sono.fim).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}</div></div>`;
+  c.insertAdjacentHTML('beforeend', `<div class="grupo"><label>Virar a página sozinho</label><div class="segm">${[[0, 'Desligado'], ['ritmo', 'No meu ritmo'], [20, '20 s'], [40, '40 s'], [60, '1 min']].map(([v, t]) => `<button data-auto="${v}" class="${String(L.autoVirar || 0) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div><div class="res" style="margin-top:6px">Pausa sozinho quando você abre o menu ou um painel${L.autoVirar ? ` · agora: a cada ${Math.round(segundosAuto())} s` : ''}</div></div>`);
   c.onclick = async e => {
     const m = e.target.closest('[data-m]')?.dataset.m, s = e.target.closest('[data-som]')?.dataset.som, sn = e.target.closest('[data-sono]')?.dataset.sono;
+    const au = e.target.closest('[data-auto]')?.dataset.auto; if (au != null) { ligaAuto(au === 'ritmo' ? 'ritmo' : +au); return montaMais(c); }
     if (s) { tocaSom(Som.ativo === s ? null : s); return montaMais(c); }
     if (sn != null) { Sono.liga(sn === 'cap' ? 'cap' : +sn); return montaMais(c); }
     if (!m) return;
     if (m === 'voz') { fechaPaineis(); Voz.ativo ? pararVoz() : iniciaVoz(); }
     else if (m === 'rapida') { fechaPaineis(); abreRapida(); }
+    else if (m === 'atalhos') { fechaPaineis(); janelaAtalhos(); }
     else if (m === 'regua') { conf.regua = !conf.regua; salvaConf(); $('#regua').hidden = !conf.regua; posReguaPadrao(); montaMais(c); if (conf.regua) toast(innerWidth < 700 ? 'Toque na linha que está lendo para mover a régua' : 'A régua acompanha o mouse'); }
     else if (m === 'xray') abrePainel('xray');
     else if (m === 'modo') { fechaPaineis(); await trocaModo(); }
@@ -662,11 +684,13 @@ async function estatisticas() {
   <div class="calor-leg">menos <i class="n0"></i><i class="n1"></i><i class="n2"></i><i class="n3"></i><i class="n4"></i> mais</div>
   ${top.length ? `<div class="rot" style="margin-top:20px">Onde foi o seu tempo</div><div class="top-livros">${top.map(e => `<div><span>${esc(porId[e.id].titulo)}</span><i style="width:${e.segundos / top[0].segundos * 100}%"></i><b>${fmtMin(e.segundos / 60)}</b></div>`).join('')}</div>` : ''}
   <div class="rot" style="margin-top:22px">Meta diária</div><div class="segm">${[10, 15, 20, 30, 45, 60].map(m => `<button data-meta="${m}" class="${m === metaMin ? 'on' : ''}" type="button">${m} min</button>`).join('')}</div>
+  ${window.Lembrete ? `<div class="rot" style="margin-top:22px">Lembrete para ler</div><div class="segm segm-mini">${[[0, 'Não'], [8, '8h'], [12, '12h'], [19, '19h'], [21, '21h'], [22, '22h']].map(([h, t]) => `<button data-lembrete="${h}" class="${(conf.lembrete || 0) === h ? 'on' : ''}" type="button">${t}</button>`).join('')}</div><small class="res" style="display:block;margin-top:6px">${conf.lembrete ? `Todo dia às ${conf.lembrete}h chega um aviso, só se você ainda não tiver cumprido a meta do dia.` : 'Um aviso por dia para não perder o hábito.'}</small>` : ''}
   ${prev}<p style="font-size:12.5px;margin-top:12px">Contamos o tempo só enquanto você está virando páginas. Tudo fica guardado só neste aparelho. Total desde o começo: ${fmtMin(totalSeg / 60)} em ${plural(livros.length, 'livro')}, ${plural(terminados.length, 'terminado')}.</p>`;
   const d = $('#dlg'); d.innerHTML = `<h3>Seu hábito de leitura</h3>${html}<div class="dlg-acoes"><button class="btn pri" data-fecha type="button">Fechar</button></div>`;
   d.onclick = e => {
     const m = e.target.closest('[data-meta]'); if (m) { conf.meta = +m.dataset.meta; salvaConf(); estatisticas(); }
     const a = e.target.closest('[data-meta-ano]'); if (a) { conf.metaAno = +a.dataset.metaAno; salvaConf(); estatisticas(); }
+    const lb = e.target.closest('[data-lembrete]'); if (lb) { conf.lembrete = +lb.dataset.lembrete; salvaConf(); window.Lembrete?.agenda(true); estatisticas(); }
     if (e.target.closest('[data-fecha]')) d.close();
   };
   d.onclose = null; if (!d.open) d.showModal();

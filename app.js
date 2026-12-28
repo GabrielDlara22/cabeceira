@@ -71,9 +71,27 @@ const DB = {
 };
 
 /* ---------------- preferências ---------------- */
-const PADRAO = { tema: 'papel', fonte: 'literata', tam: 20, entre: 1.55, margem: 2, alinha: 'justify', hif: true, paginas: 'auto', anim: 'folhear', somPag: false, peso: 400, recuo: true, capitular: true, bionico: false, quente: 0, escuro: 0, cabecalho: true, meta: 20, voz: '', vozVel: 1, ppm: 320, recorte: true, ordem: 'recente', regua: false, gestos: true, volume: true, metaAno: 12 };
+const PADRAO = { tema: 'papel', fonte: 'literata', tam: 20, entre: 1.55, margem: 2, alinha: 'justify', hif: true, paginas: 'auto', anim: 'folhear', somPag: false, peso: 400, recuo: true, capitular: true, bionico: false, quente: 0, escuro: 0, cabecalho: true, meta: 20, voz: '', vozVel: 1, ppm: 320, recorte: true, ordem: 'recente', regua: false, gestos: true, volume: true, metaAno: 12, toque: 'lados', textura: false, dificeis: false };
 const conf = Object.assign({}, PADRAO, JSON.parse(localStorage.getItem('cabeceira.conf') || '{}'));
-const salvaConf = () => localStorage.setItem('cabeceira.conf', JSON.stringify(conf));
+/* ajustes por livro: com a opção ligada, letra, tamanho, espaços e tema ficam guardados no próprio livro */
+const POR_LIVRO = ['tema', 'temaMeu', 'textura', 'fonte', 'tam', 'entre', 'margem', 'peso', 'alinha', 'hif', 'recuo', 'capitular', 'bionico'];
+const pegaConf = () => Object.fromEntries(POR_LIVRO.map(k => [k, conf[k]]));
+let _confGeral = null; // os ajustes gerais, guardados enquanto um livro com ajustes próprios está aberto
+const salvaConf = () => {
+  if (_confGeral && typeof L !== 'undefined' && L.aberto && L.livro?.aparencia) {
+    L.livro.aparencia = pegaConf(); DB.put('livros', L.livro).catch(() => { });
+    localStorage.setItem('cabeceira.conf', JSON.stringify({ ...conf, ..._confGeral }));
+  } else localStorage.setItem('cabeceira.conf', JSON.stringify(conf));
+};
+function entraAjustesDoLivro(livro) { saiAjustesDoLivro(); if (livro?.aparencia) { _confGeral = pegaConf(); Object.assign(conf, livro.aparencia); } }
+function saiAjustesDoLivro() { if (_confGeral) { Object.assign(conf, _confGeral); _confGeral = null; } }
+async function alternaAjustesDoLivro(ligar) {
+  if (!L.aberto) return;
+  if (ligar) { _confGeral = pegaConf(); L.livro.aparencia = pegaConf(); }
+  else { delete L.livro.aparencia; saiAjustesDoLivro(); }
+  await DB.put('livros', L.livro); salvaConf(); aplicaAparencia(true);
+  toast(ligar ? 'Agora as mudanças de aparência valem só para este livro' : 'Este livro voltou a usar a aparência geral', 3500);
+}
 const FONTES = {
   literata: { n: 'Literata', f: "'Literata Variable', Georgia, serif", d: 'feita para ler em tela', k: 1 },
   garamond: { n: 'EB Garamond', f: "'EB Garamond Variable', Garamond, serif", d: 'clássica de livro', k: 1.12 },
@@ -83,8 +101,25 @@ const FONTES = {
   atkinson: { n: 'Atkinson', f: "'Atkinson Hyperlegible', Verdana, sans-serif", d: 'para baixa visão', k: 1 },
   dislexia: { n: 'OpenDyslexic', f: "'OpenDyslexic', 'Comic Sans MS', sans-serif", d: 'para dislexia', k: .88 }
 };
+/* tema "do seu jeito": a pessoa escolhe fundo, letra e destaque; o resto das cores sai dessas três */
+const hexRgb = h => { h = h.replace('#', ''); if (h.length === 3) h = h.replace(/./g, '$&$&'); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
+const misturaCor = (a, b, t) => '#' + hexRgb(a).map((v, i) => Math.round(v + (hexRgb(b)[i] - v) * t).toString(16).padStart(2, '0')).join('');
+const luzCor = h => { const [r, g, b] = hexRgb(h); return (.299 * r + .587 * g + .114 * b) / 255; };
+const VARS_MEU = ['--papel', '--papel2', '--tinta', '--tinta2', '--mesa', '--mesa2', '--ui', '--ui2', '--linha', '--acento', '--sombra', '--hl-amarelo', '--hl-verde', '--hl-azul', '--hl-rosa', '--hl-voz', 'color-scheme'];
+function coresDoMeuTema(m = conf.temaMeu || {}) {
+  const papel = m.papel || '#f6f1e7', tinta = m.tinta || '#2b2620', acento = m.acento || '#a2472b', escuro = luzCor(papel) < .42;
+  const v = { '--papel': papel, '--papel2': misturaCor(papel, tinta, .07), '--tinta': tinta, '--tinta2': misturaCor(tinta, papel, .45), '--mesa': escuro ? misturaCor(papel, '#000000', .38) : misturaCor(papel, tinta, .11), '--ui': escuro ? misturaCor(papel, '#ffffff', .05) : misturaCor(papel, '#ffffff', .55), '--ui2': misturaCor(papel, tinta, .06), '--linha': misturaCor(papel, tinta, .14), '--acento': acento, '--sombra': escuro ? 'rgba(0,0,0,.55)' : 'rgba(40,30,10,.22)', 'color-scheme': escuro ? 'dark' : 'light' };
+  v['--mesa2'] = misturaCor(v['--mesa'], escuro ? '#000000' : tinta, .08);
+  if (escuro) Object.assign(v, { '--hl-amarelo': 'rgba(230,180,40,.32)', '--hl-verde': 'rgba(90,180,90,.32)', '--hl-azul': 'rgba(80,150,255,.32)', '--hl-rosa': 'rgba(240,100,150,.32)', '--hl-voz': 'rgba(230,160,60,.32)' });
+  return v;
+}
 function aplicaTema() {
-  document.body.dataset.tema = conf.tema;
+  const b = document.body;
+  b.dataset.tema = conf.tema;
+  for (const k of VARS_MEU) b.style.removeProperty(k);
+  if (conf.tema === 'meu') for (const [k, v] of Object.entries(coresDoMeuTema())) b.style.setProperty(k, v);
+  b.classList.toggle('textura', !!conf.textura && conf.tema !== 'eink');
+  b.classList.toggle('tema-escuro', ['noite', 'preto'].includes(conf.tema) || (conf.tema === 'meu' && luzCor(conf.temaMeu?.papel || '#f6f1e7') < .42));
   const cor = getComputedStyle(document.body).getPropertyValue('--mesa').trim();
   $('meta[name=theme-color]').content = cor || '#f4efe6';
 }
@@ -826,8 +861,8 @@ async function importa(files, { abrir = true, meta = null } = {}) {
   let ultimo = null;
   for (const f of files) {
     const ext = (f.name.split('.').pop() || '').toLowerCase();
-    const leitor = ext === 'pdf' || f.type === 'application/pdf' ? lerPDF : ext === 'epub' ? lerEPUB : ext === 'cbz' ? lerCBZ : ext === 'txt' || f.type === 'text/plain' ? lerTXT : null;
-    if (!leitor) { toast(`"${f.name}" não é PDF, EPUB, TXT nem CBZ`); continue; }
+    const leitor = ext === 'pdf' || f.type === 'application/pdf' ? lerPDF : ext === 'epub' ? lerEPUB : ext === 'cbz' ? lerCBZ : ext === 'txt' || f.type === 'text/plain' ? lerTXT : ext === 'docx' ? lerDOCX : typeof FORMATOS_EXTRA !== 'undefined' && FORMATOS_EXTRA.includes(ext) ? lerFoliate : null;
+    if (!leitor) { toast(`"${f.name}": esse tipo de arquivo não abre aqui (PDF, EPUB, MOBI, AZW3, FB2, DOCX, TXT ou CBZ)`); continue; }
     try {
       const id = await idDe(f);
       if (await DB.get('livros', id)) { ultimo = id; toast('Esse livro já está na sua estante'); continue; }
@@ -835,7 +870,7 @@ async function importa(files, { abrir = true, meta = null } = {}) {
       const buf = await f.arrayBuffer();
       const r = await leitor(buf, f.name, (t, s, p) => prep(t, s, p));
       prep('Guardando na estante…', '', .97);
-      const titulo = r.titulo && r.titulo.length > 1 && !/^(untitled|sem título|microsoft word|documento?\d*)/i.test(r.titulo) ? r.titulo : tituloDoArquivo(f.name);
+      const titulo = r.titulo && r.titulo.length > 1 && !/^(untitled|sem t[ií]tulo|microsoft word\b.*|documento?\s*\d*|doc\d*)$/i.test(r.titulo.trim()) ? r.titulo : tituloDoArquivo(f.name);
       const chars = r.caps.reduce((s, c) => s + c.chars, 0);
       const livro = { id, titulo: meta?.titulo || titulo, autor: meta?.autor || r.autor || '', acervo: meta?.acervo, tipo: r.tipo, lang: r.lang || 'pt', capa: r.capa, adicionado: Date.now(), chars, temTexto: r.temTexto, paginas: r.paginas || 0, nome: f.name, tamanho: f.size, ncaps: r.caps.length };
       await DB.put('arquivos', { id, blob: f });
@@ -978,6 +1013,7 @@ async function mostraEstante() {
     cont.innerHTML = `<div class="cont-card" data-id="${rec.id}" style="--amb:${cor}">${capaHTML(rec)}<div><div class="cont-rot">Continuar lendo · ${quando(e.ultimo)}</div><h2>${esc(rec.titulo)}</h2><div class="cont-autor">${esc(rec.autor)}</div>${trecho ? `<p class="cont-trecho">${esc(trecho)}</p>` : ''}<div class="cont-prog"><div class="barra-prog"><i style="width:${pct}%"></i></div><span>${pct}% lido${m && e.modo !== 'orig' ? ` · faltam uns ${fmtMin(m)}` : ''}</span></div></div>${hojeHTML}</div>`;
   } else cont.hidden = true;
   mostraAcervo(livros);
+  if (typeof mostraRelembre === 'function') mostraRelembre();
   $('#prateleira').innerHTML = (typeof filtraEstantes === 'function' ? filtraEstantes(livros, E) : livros).map((l, i) => { const e = E[l.id] || {}, pct = Math.round((e.pct || 0) * 100); return `<div class="card" data-id="${l.id}" tabindex="0" style="--i:${Math.min(i, 14)}">${!e.ultimo ? '<span class="selo-novo">NOVO</span>' : ''}<button class="card-menu" data-menu="${l.id}" title="Opções" aria-label="Opções do livro"><svg><use href="#i-pontos"/></svg></button>${capaHTML(l)}<div class="card-tit">${esc(l.titulo)}</div>${l.autor ? `<div class="card-aut">${esc(l.autor)}</div>` : ''}<div class="card-prog">${pct >= 99 ? '✓ Lido' : e.ultimo ? `<div class="barra-prog"><i style="width:${pct}%"></i></div>${pct}%` : `${l.tipo.toUpperCase()}${l.paginas ? ` · ${l.paginas} págs.` : ''}`}</div></div>`; }).join('');
 }
 async function menuLivro(id) {
