@@ -14,6 +14,8 @@ const log = (...a) => { const s = a.map(x => typeof x === 'string' ? x : JSON.st
 const foto = n => { const r = spawnSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 }); writeFileSync(`telas/${n}.png`, r.stdout); log('foto', n); };
 
 try {
+  adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1'); // o próprio celular simulado às vezes trava e cobre o app com um aviso
+  await espera(20000); // deixa o Android terminar de ligar
   log('instala:', adb('install', '-r', APK).trim());
   adb('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`);
   await espera(15000);
@@ -31,7 +33,7 @@ try {
     if (!sock) throw new Error('não achei o DevTools do WebView');
     adb('forward', 'tcp:9222', 'localabstract:' + sock);
     let pg = null;
-    for (let i = 0; i < 20 && !pg; i++) { try { pg = (await (await fetch('http://127.0.0.1:9222/json')).json()).find(p => p.type === 'page'); } catch { } if (!pg) await espera(1000); }
+    for (let i = 0; i < 60 && !pg; i++) { try { pg = (await (await fetch('http://127.0.0.1:9222/json')).json()).find(p => p.type === 'page'); } catch { } if (!pg) await espera(1000); }
     if (!pg) throw new Error('o WebView não tem página aberta');
     ws = new WebSocket(pg.webSocketDebuggerUrl);
     await new Promise((ok, erro) => { ws.onopen = ok; ws.onerror = erro; });
