@@ -771,3 +771,15 @@ dialog dd { min-width: 0; overflow-wrap: anywhere }
 #sincCam { width: 100%; max-height: 50vh; border-radius: 12px; background: #000; object-fit: cover }
 #sincPular { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 40; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 12px 16px; width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box }
 @media (max-width: 560px) { .sinc-par { flex-direction: column } }
+
+/* ---------------- estante 3D ---------------- */
+#quarto { position: fixed; inset: 0; z-index: 45; background: #23222b; opacity: 0; transition: opacity .3s } #quarto.pronto { opacity: 1 } #quarto.sumindo { opacity: 0; pointer-events: none }
+body.no-quarto { overflow: hidden }
+#quarto canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; cursor: grab }
+.q-topo { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; gap: 12px; padding: max(14px, env(safe-area-inset-top)) 16px 14px; pointer-events: none } .q-topo > * { pointer-events: auto }
+.q-topo input { width: min(240px, 50vw); padding: 9px 16px; border-radius: 999px; border: 1px solid var(--linha); background: var(--ui); color: var(--tinta); font: inherit; font-size: 14px }
+.q-dica { position: absolute; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: calc(100vw - 40px); box-sizing: border-box; padding: 9px 18px; border-radius: 999px; background: rgba(20,16,12,.82); color: #fdf6e8; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity .15s; pointer-events: none } .q-dica.on { opacity: 1 }
+.q-painel { position: absolute; right: 7vw; top: 50%; transform: translateY(-50%); width: min(340px, 34vw); padding: 24px; border-radius: 18px; background: var(--ui); color: var(--tinta); box-shadow: 0 18px 60px rgba(0,0,0,.4) } .q-painel[hidden] { display: none }
+.q-painel h3 { margin: 0 0 4px; font-family: var(--serifa); font-size: 23px; line-height: 1.2 } .q-painel p { font-size: 14px; line-height: 1.5 } .q-aut { margin: 0 0 14px; color: var(--tinta2) } .q-bts { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap }
+@media (max-width: 700px) { .q-painel { left: 14px; right: 14px; top: auto; bottom: max(14px, env(safe-area-inset-bottom)); width: auto; transform: none; padding: 18px } .q-painel p:not(.q-aut):not(.res) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden } }
+@media (max-width: 420px) { .topo-acoes .btn-ic { width: 34px } }

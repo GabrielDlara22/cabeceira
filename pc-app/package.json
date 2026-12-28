@@ -43,6 +43,7 @@
     "qrcode-generator": "^2.0.4",
     "tesseract.js": "5.1.1",
     "tesseract.js-core": "5.1.1",
+    "three": "^0.188.0",
     "trystero": "^0.27.0"
   },
   "build": {

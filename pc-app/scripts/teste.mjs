@@ -13,12 +13,14 @@ import { fileURLToPath } from 'node:url';
 const app = join(dirname(fileURLToPath(import.meta.url)), '..'), telas = join(app, 'telas'); mkdirSync(telas, { recursive: true });
 const require = createRequire(import.meta.url), fflate = require('fflate');
 const EXE = process.env.CABECEIRA_EXE, binario = EXE || require('electron'), base = EXE ? [] : [app];
+// o Windows pausa o desenho de janela coberta por outra; nos testes várias ficam abertas ao mesmo tempo
+const SEMPAUSA = ['--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows'];
 const certo = (c, m) => { if (!c) throw new Error(m); console.log('   ok:', m); };
 let ultima = null;
 const novaPasta = () => mkdtempSync(join(tmpdir(), 'cabeceira-teste-'));
 
 async function abre(dados, args = [], { internet = false } = {}) {
-  const e = await _electron.launch({ executablePath: binario, args: [...base, ...args], env: { ...process.env, CABECEIRA_DADOS: dados, CABECEIRA_TESTE: '1' }, timeout: 40000 });
+  const e = await _electron.launch({ executablePath: binario, args: [...SEMPAUSA, ...base, ...args], env: { ...process.env, CABECEIRA_DADOS: dados, CABECEIRA_TESTE: '1' }, timeout: 40000 });
   const erros = [], pedidos = [];
   if (!internet) await e.context().route(/^https?:/, r => { pedidos.push(r.request().url()); return r.abort(); });
   const p = ultima = await e.firstWindow(); p.setDefaultTimeout(30000);
@@ -156,6 +158,24 @@ const PARTES = {
     semErros([...a.erros, ...b.erros].filter(x => !/WebSocket|ERR_|Failed to load resource/.test(x)), 'nenhum erro na página');
     certo(await A.evaluate(() => { const h = limpaHTML('<p onclick="x()">oi<script>1</scr' + 'ipt><img src="a" onerror="y()"><a href="javascript:z()">b</a></p>'); return !/onclick|onerror|javascript|script/.test(h) && /oi/.test(h); }), 'texto que chega de fora é limpo');
     await a.e.close(); await b.e.close();
+  },
+  // estante 3D: desenha, para de gastar quando nada se mexe, tira um livro com clique, abre e devolve
+  async estante3d() {
+    const { e, p, erros } = await abre(novaPasta()); await p.evaluate(() => { if (document.querySelector('#dlg').open) document.querySelector('#dlg').close(); return exemplo(); }); await lendo(p);
+    const id = await p.evaluate(async () => { const id = L.id; await fechaLivro(); return id; }); await p.waitForTimeout(700);
+    const t0 = Date.now(); await p.click('#bt3d'); await p.waitForSelector('#quarto.pronto'); console.log(`   abriu em ${Date.now() - t0} ms`);
+    const espia = () => p.evaluate(async () => (await import('./estante3d.mjs')).espia()), parado = async () => { for (let i = 0; i < 60; i++) { if ((await espia())?.parado) return; await p.waitForTimeout(100); } throw new Error('não parou de desenhar'); };
+    await parado(); const s = await espia(); certo(s.livros.length > 10 && s.livros[0].id === id, `${s.livros.length} livros, o meu primeiro (${s.desenhos} desenhos por quadro)`);
+    await p.waitForTimeout(800); certo((await espia()).quadros === s.quadros, 'parado não gasta bateria'); await p.screenshot({ path: join(telas, '3d-estante.png') });
+    const q = s.livros[0]; await p.mouse.move(q.x, q.y); await p.waitForTimeout(500); certo(await p.evaluate(t => document.querySelector('.q-dica').textContent.includes(t), q.t), 'nome aparece ao passar o mouse');
+    await p.mouse.click(q.x, q.y); await parado(); await p.waitForTimeout(300); const f = await espia(); certo(f.fora === q.t && f.sai === 1, 'clique tira o livro certo da estante'); await p.screenshot({ path: join(telas, '3d-livro.png') });
+    await p.keyboard.press('Escape'); await parado(); certo((await espia()).fora === null, 'Esc devolve o livro');
+    await p.mouse.move(700, 500); await p.mouse.wheel(0, 900); await parado(); const g = await espia(); certo(g.livros[0].y < s.livros[0].y - 50, 'rolar desce a estante'); await p.screenshot({ path: join(telas, '3d-baixo.png') });
+    await p.fill('.q-topo input', q.t.slice(0, 6)); await parado(); await p.keyboard.press('Enter'); await parado(); certo((await espia()).fora === q.t, 'busca acha e tira o livro');
+    await p.click('[data-q=ler]'); await p.waitForTimeout(650); await p.screenshot({ path: join(telas, '3d-abrindo.png') }); await lendo(p); await p.waitForSelector('#quarto', { state: 'detached' }); certo(await p.evaluate(i => L.id === i, id), 'a capa abre e o livro aparece para ler');
+    await p.evaluate(() => fechaLivro()); await p.waitForTimeout(500); await e.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.setMinimumSize(300, 400); w.setSize(420, 860); }); await p.waitForTimeout(500);
+    await p.click('#bt3d'); await p.waitForSelector('#quarto.pronto'); await parado(); await p.screenshot({ path: join(telas, '3d-celular.png') }); await p.keyboard.press('Escape'); certo(!(await p.$('#quarto')), 'Esc volta para a estante comum');
+    semErros(erros, 'nenhum erro na página'); await e.close();
   },
   // vozes do Windows e voz natural (esta baixa uns 90 MB)
   async voz() {

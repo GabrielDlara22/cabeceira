@@ -1073,6 +1073,7 @@ function liga() {
   $('#btIrAcervo').onclick = () => $('#acervo-sec').scrollIntoView({ behavior: 'smooth' });
   $('#btTemaApp').onclick = () => { conf.tema = ['noite', 'preto'].includes(conf.tema) ? 'papel' : 'noite'; salvaConf(); aplicaTema(); };
   $('#btEstat').onclick = () => estatisticas();
+  $('#bt3d').onclick = async () => { try { (await import('./estante3d.mjs')).abre().catch(e => toast('Não consegui abrir a estante 3D: ' + e.message, 4500)); } catch { toast('Não consegui carregar a estante 3D. Confira a internet', 4500); } };
   $$('.ordem button').forEach(b => b.onclick = () => { conf.ordem = b.dataset.ord; salvaConf(); mostraEstante(); });
   $('#estante').addEventListener('click', e => {
     const m = e.target.closest('[data-menu]'); if (m) { e.stopPropagation(); menuLivro(m.dataset.menu); return; }
